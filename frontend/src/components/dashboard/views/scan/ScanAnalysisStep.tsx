@@ -613,7 +613,7 @@ export function ScanAnalysisStep({
             <button
               type="button"
               onClick={() => onPhaseChange("confirm")}
-              className="sm:hidden text-xs font-semibold text-[#365B48] cursor-pointer"
+              className="sm:hidden rounded-full bg-[#365B48] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs active:scale-[0.98] cursor-pointer"
             >
               Simpan
             </button>
@@ -649,7 +649,7 @@ export function ScanAnalysisStep({
             <button
               type="button"
               onClick={() => onPhaseChange("results")}
-              className="rounded-full border border-[#D7E6DC] px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#F8FAF7] cursor-pointer"
+              className="rounded-full bg-white border border-[#B8D4C2] px-4 py-2 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
             >
               Koreksi Bahan
             </button>
@@ -657,16 +657,16 @@ export function ScanAnalysisStep({
               <button
                 type="button"
                 onClick={onOpenRecommendations}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#D7E6DC] px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-4 py-2 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#365B48]" />
-                <span>Rekomendasi Nutrisi</span>
+                <Sparkles className="h-3.5 w-3.5 text-[#365B48] group-hover:text-white transition-colors" />
+                <span>Rekomendasi Makanan</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => onPhaseChange("confirm")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#2C4B3B] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] transition-all cursor-pointer"
             >
               <span>Lanjut Simpan Catatan</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -839,16 +839,16 @@ export function ScanAnalysisStep({
             <button
               type="button"
               onClick={onOpenRecommendations}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#D7E6DC] py-3 text-xs font-semibold text-[#26372F] cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#8BB59A] py-3 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
             >
               <Sparkles className="h-4 w-4 text-[#365B48]" />
-              <span>Lihat Rekomendasi Pemenuhan Nutrisi</span>
+              <span>Lihat Rekomendasi Makanan &amp; Nutrisi</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => onPhaseChange("confirm")}
-            className="w-full rounded-full bg-[#365B48] py-3.5 text-sm font-semibold text-white cursor-pointer"
+            className="w-full rounded-full bg-[#365B48] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] transition-all cursor-pointer"
           >
             Lanjut Simpan Makanan
           </button>
@@ -899,7 +899,7 @@ export function ScanAnalysisStep({
             <button
               type="button"
               onClick={() => onPhaseChange("results")}
-              className="text-xs font-semibold text-[#365B48] hover:underline cursor-pointer"
+              className="rounded-full bg-white border border-[#B8D4C2] px-3.5 py-1.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
             >
               Edit Bahan
             </button>

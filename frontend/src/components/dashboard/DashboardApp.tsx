@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { authApi, backendApi } from "@/lib/api";
+import { authApi, backendApi, onSessionExpired } from "@/lib/api";
 import {
   DEMO_AKG,
   DEMO_CATEGORIES,
@@ -82,6 +83,7 @@ function createEmptyDailyNutrition(summaryDate: string): DailyNutritionDetail {
 export function DashboardApp() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DashboardTab>("beranda");
+  const [profilSubView, setProfilSubView] = useState<"hub" | "rekomendasi">("hub");
   const [tenangSubView, setTenangSubView] = useState<"hub" | "checkin" | "support" | "history">(
     "hub"
   );
@@ -94,6 +96,13 @@ export function DashboardApp() {
   const [userName, setUserName] = useState("Pengguna");
   const [sproutCount, setSproutCount] = useState(0);
   const [booting, setBooting] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    return onSessionExpired(() => {
+      setSessionExpired(true);
+    });
+  }, []);
 
   const [selectedDate, setSelectedDate] = useState(getLocalIsoDate);
   const selectedDateRef = useRef(selectedDate);
@@ -1365,6 +1374,7 @@ export function DashboardApp() {
       activeTab={activeTab}
       onTabChange={(tab) => {
         if (tab === "tenang") setTenangSubView("hub");
+        if (tab === "profil") setProfilSubView("hub");
         setActiveTab(tab);
         if (
           mode === "backend" &&
@@ -1378,6 +1388,22 @@ export function DashboardApp() {
       sproutCount={sproutCount}
       onLogout={handleLogout}
     >
+      {sessionExpired && (
+        <div className="rounded-3xl bg-[#FFEDEA] border border-[#BA1A1A]/30 px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-sm font-bold text-[#690005]">Sesi login kamu sudah berakhir</p>
+            <p className="text-xs text-[#690005]/90">
+              Silakan masuk kembali untuk melanjutkan pencatatan makanan, simulasi nutrisi, dan rencana menu.
+            </p>
+          </div>
+          <Link
+            href="/login"
+            className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] transition"
+          >
+            Masuk Kembali
+          </Link>
+        </div>
+      )}
       {booting ? (
         <div className="rounded-3xl bg-white border border-[#D7E6DC] p-8 text-center text-sm text-[#53625A]">
           Memuat dasbor NutriBalance...
@@ -1392,6 +1418,10 @@ export function DashboardApp() {
               quests={quests}
               sproutCount={sproutCount}
               onNavigate={setActiveTab}
+              onOpenRecommendations={() => {
+                setProfilSubView("rekomendasi");
+                setActiveTab("profil");
+              }}
               onOpenCheckinPage={(preset) => {
                 setCheckinPreset(preset || null);
                 setTenangSubView("checkin");
@@ -1433,6 +1463,7 @@ export function DashboardApp() {
               onAddShoppingItem={handleAddShoppingItem}
               onOpenAiScan={() => setActiveTab("scan")}
               onNavigate={setActiveTab}
+              initialSubView={profilSubView}
             />
           )}
           {activeTab === "scan" && (

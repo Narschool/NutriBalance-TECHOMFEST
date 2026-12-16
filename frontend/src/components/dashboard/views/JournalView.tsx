@@ -585,11 +585,9 @@ export function JournalView({
             <button
               type="button"
               onClick={() => setCustomModalOpen(true)}
-              className="text-right text-xs font-semibold leading-4 text-[#365B48] hover:underline cursor-pointer"
+              className="shrink-0 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
             >
-              + Buat Makanan
-              <br />
-              Kustom
+              + Makanan Kustom
             </button>
           </div>
 
@@ -614,7 +612,7 @@ export function JournalView({
               <button
                 type="button"
                 onClick={onOpenAiScan}
-                className="rounded-full border border-[#D7E6DC] bg-white px-3.5 py-2 text-[11px] font-medium text-[#26372F] transition hover:bg-[#F8FAF7] cursor-pointer"
+                className="rounded-full border border-[#B8D4C2] bg-white px-4 py-2 text-xs font-semibold text-[#26372F] shadow-xs transition-all hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] cursor-pointer"
               >
                 Impor dari Scanner
               </button>
@@ -725,7 +723,7 @@ export function JournalView({
                       setTargetMealType(slot.type);
                       setPickerModalOpen(true);
                     }}
-                    className="hidden sm:inline-flex text-xs font-semibold text-[#365B48] hover:underline cursor-pointer"
+                    className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     + Tambah Makanan
                   </button>
@@ -777,7 +775,7 @@ export function JournalView({
                                   });
                                   setEditGramsInput(String(row.grams));
                                 }}
-                                className="hidden sm:inline-flex rounded-full border border-[#D7E6DC] px-2.5 py-1 text-[11px] font-medium text-[#26372F] transition hover:bg-[#F8FAF7] cursor-pointer"
+                                className="hidden sm:inline-flex rounded-full bg-white border border-[#B8D4C2] px-3 py-1 text-xs font-semibold text-[#26372F] shadow-xs transition-all hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -869,7 +867,7 @@ export function JournalView({
                   setPickerModalOpen(false);
                   setCustomModalOpen(true);
                 }}
-                className="text-xs font-semibold text-[#365B48] hover:underline"
+                className="rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
               >
                 + Makanan Kustom
               </button>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  ArrowRight,
   Award,
   BarChart3,
   BookOpen,
@@ -30,6 +31,7 @@ interface HomeViewProps {
   quests?: NourishQuestSummaryResponse;
   sproutCount: number;
   onNavigate: (tab: DashboardTab) => void;
+  onOpenRecommendations?: () => void;
   onOpenCheckinPage?: (preset?: {
     mood_state: "calm" | "happy" | "tired" | "stressed" | "anxious" | "overwhelmed" | "low";
     stress_level: number;
@@ -61,6 +63,7 @@ export function HomeView({
   quests,
   sproutCount,
   onNavigate,
+  onOpenRecommendations,
   onOpenCheckinPage,
   onSubmitCheckin,
   onCompleteQuest,
@@ -212,13 +215,13 @@ export function HomeView({
         </div>
 
         {/* 5 Quick Actions (Responsive Grid) */}
-        <div className="grid grid-cols-5 gap-1.5 md:gap-2">
+        <div className="grid grid-cols-5 gap-1.5 md:gap-2.5">
           <button
             type="button"
             onClick={() => onNavigate("jurnal")}
-            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-[20px] bg-white md:bg-[#E5F0E6]/50 border border-[#D7E6DC] p-2 md:px-3 md:py-2.5 text-[11px] md:text-xs font-medium md:font-semibold text-[#26372F] hover:bg-[#E5F0E6] transition-colors cursor-pointer"
+            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-2xl bg-white md:bg-[#E5F0E6]/65 border border-[#B8D4C2] p-2 md:px-3.5 md:py-2.5 text-[11px] md:text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
           >
-            <BookOpen className="h-5 w-5 text-[#365B48] shrink-0" />
+            <BookOpen className="h-5 w-5 text-[#365B48] group-hover:text-white shrink-0 transition-colors" />
             <span className="md:hidden">Catat</span>
             <span className="hidden md:inline">Catat Makanan</span>
           </button>
@@ -226,9 +229,9 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onNavigate("scan")}
-            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-[20px] bg-white md:bg-[#E5F0E6]/50 border border-[#D7E6DC] p-2 md:px-3 md:py-2.5 text-[11px] md:text-xs font-medium md:font-semibold text-[#26372F] hover:bg-[#E5F0E6] transition-colors cursor-pointer"
+            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-2xl bg-white md:bg-[#E5F0E6]/65 border border-[#B8D4C2] p-2 md:px-3.5 md:py-2.5 text-[11px] md:text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
           >
-            <Camera className="h-5 w-5 text-[#365B48] shrink-0" />
+            <Camera className="h-5 w-5 text-[#365B48] group-hover:text-white shrink-0 transition-colors" />
             <span className="md:hidden">Scan</span>
             <span className="hidden md:inline">Scan Foto Makanan</span>
           </button>
@@ -236,9 +239,9 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onNavigate("biaya")}
-            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-[20px] bg-white md:bg-[#E5F0E6]/50 border border-[#D7E6DC] p-2 md:px-3 md:py-2.5 text-[11px] md:text-xs font-medium md:font-semibold text-[#26372F] hover:bg-[#E5F0E6] transition-colors cursor-pointer"
+            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-2xl bg-white md:bg-[#E5F0E6]/65 border border-[#B8D4C2] p-2 md:px-3.5 md:py-2.5 text-[11px] md:text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
           >
-            <Wallet className="h-5 w-5 text-[#365B48] shrink-0" />
+            <Wallet className="h-5 w-5 text-[#365B48] group-hover:text-white shrink-0 transition-colors" />
             <span className="md:hidden">Biaya</span>
             <span className="hidden md:inline">Input Pengeluaran</span>
           </button>
@@ -246,9 +249,9 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onNavigate("planner")}
-            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-[20px] bg-white md:bg-[#E5F0E6]/50 border border-[#D7E6DC] p-2 md:px-3 md:py-2.5 text-[11px] md:text-xs font-medium md:font-semibold text-[#26372F] hover:bg-[#E5F0E6] transition-colors cursor-pointer"
+            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-2xl bg-white md:bg-[#E5F0E6]/65 border border-[#B8D4C2] p-2 md:px-3.5 md:py-2.5 text-[11px] md:text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
           >
-            <UtensilsCrossed className="h-5 w-5 text-[#365B48] shrink-0" />
+            <UtensilsCrossed className="h-5 w-5 text-[#365B48] group-hover:text-white shrink-0 transition-colors" />
             <span className="md:hidden">Menu</span>
             <span className="hidden md:inline">Buat Rencana Makan</span>
           </button>
@@ -256,9 +259,9 @@ export function HomeView({
           <button
             type="button"
             onClick={() => (onOpenCheckinPage ? onOpenCheckinPage() : onNavigate("tenang"))}
-            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-[20px] bg-[#DCEAF4] md:bg-[#DCEAF4]/70 border border-[#D7E6DC] p-2 md:px-3 md:py-2.5 text-[11px] md:text-xs font-medium md:font-semibold text-[#26372F] hover:bg-[#DCEAF4] transition-colors cursor-pointer"
+            className="flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-2 rounded-2xl bg-[#DCEAF4] border border-[#96BBD6] p-2 md:px-3.5 md:py-2.5 text-[11px] md:text-xs font-semibold text-[#101D24] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
           >
-            <Smile className="h-5 w-5 text-[#365B48] shrink-0" />
+            <Smile className="h-5 w-5 text-[#365B48] group-hover:text-white shrink-0 transition-colors" />
             <span className="md:hidden">Mood</span>
             <span className="hidden md:inline">Check-in Mood</span>
           </button>
@@ -371,27 +374,27 @@ export function HomeView({
                   <button
                     type="button"
                     onClick={() => setHydration((h) => Math.min(12, h + 1))}
-                    className="inline-flex items-center gap-1 text-left text-xs font-semibold text-[#365B48] hover:underline cursor-pointer"
+                    className="mt-1 inline-flex self-start items-center gap-1 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-2.5 py-1 text-[11px] font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
                   >
-                    <Droplets className="h-3.5 w-3.5" />
+                    <Droplets className="h-3 w-3" />
                     <span>+1 Gelas</span>
                   </button>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#D7E6DC] flex flex-wrap items-center gap-2">
+              <div className="pt-3 border-t border-[#D7E6DC] flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => onNavigate("planner")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2C4B3B] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <UtensilsCrossed className="h-3.5 w-3.5" />
                   <span>Rencanakan Menu</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate("jurnal")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#d8e8da] cursor-pointer"
+                  onClick={() => onNavigate("profil")}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-4 py-2 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <BarChart3 className="h-3.5 w-3.5" />
                   <span>Cek Nutrisiku</span>
@@ -399,7 +402,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onNavigate("tenang")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#DCEAF4] px-4 py-2 text-xs font-semibold text-[#101D24] hover:bg-[#cde0ee] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#DCEAF4] border border-[#96BBD6] px-4 py-2 text-xs font-semibold text-[#101D24] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <Wind className="h-3.5 w-3.5" />
                   <span>Latihan Napas Sadar</span>
@@ -477,7 +480,7 @@ export function HomeView({
                   type="button"
                   onClick={handleCheckinSubmit}
                   disabled={submittingMood}
-                  className="rounded-full bg-[#365B48] px-5 py-2.5 text-xs md:text-sm font-semibold text-white hover:bg-[#2C4B3B] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="rounded-full bg-[#365B48] px-5 py-2.5 text-xs md:text-sm font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
                 >
                   {submittingMood ? "Menyimpan..." : "Cek Kondisi Sekarang"}
                 </button>
@@ -516,13 +519,24 @@ export function HomeView({
                     : ""}
                   Rp{(topCombo?.total_estimated_cost_idr || 14500).toLocaleString("id-ID")}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate("planner")}
-                  className="rounded-full bg-[#365B48] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2C4B3B] cursor-pointer"
-                >
-                  Lihat Menu
-                </button>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("planner")}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    <span>Lihat Menu</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => (onOpenRecommendations ? onOpenRecommendations() : onNavigate("profil"))}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-4 py-2 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Rekomendasi Makanan</span>
+                  </button>
+                </div>
               </div>
             </section>
 
@@ -567,7 +581,7 @@ export function HomeView({
                 type="button"
                 disabled={questDone || questSaving}
                 onClick={() => void handleFinishQuest()}
-                className="hidden md:flex w-full items-center justify-center rounded-full bg-[#E5F0E6] py-2.5 text-sm font-semibold text-[#26372F] hover:bg-[#d8e8da] disabled:opacity-70 cursor-pointer transition-colors"
+                className="hidden md:flex w-full items-center justify-center rounded-full bg-[#E5F0E6] border border-[#8BB59A] py-2.5 text-sm font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] disabled:opacity-70 cursor-pointer transition-all"
               >
                 {questDone
                   ? `Tuntas! Taman Keseimbangan (${sproutCount} Tunas Segar)`

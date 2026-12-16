@@ -90,6 +90,7 @@ interface ProfileAkgViewProps {
   }) => Promise<void>;
   onOpenAiScan: () => void;
   onNavigate: (tab: DashboardTab) => void;
+  initialSubView?: ProfilSubView;
 }
 
 const ALLERGEN_CHOICES = [
@@ -144,9 +145,16 @@ export function ProfileAkgView({
   onAddShoppingItem,
   onOpenAiScan,
   onNavigate,
+  initialSubView,
 }: ProfileAkgViewProps) {
-  const [subView, setSubView] = useState<ProfilSubView>("hub");
+  const [subView, setSubView] = useState<ProfilSubView>(initialSubView || "hub");
   const [presetMealType, setPresetMealType] = useState<MealResponse["meal_type"]>("lunch");
+
+  useEffect(() => {
+    if (initialSubView) {
+      setSubView(initialSubView);
+    }
+  }, [initialSubView]);
 
   const [age, setAge] = useState(profile.age_years ?? 20);
   const [sex, setSex] = useState<"male" | "female">(profile.biological_sex ?? "male");

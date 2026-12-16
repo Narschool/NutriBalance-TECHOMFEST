@@ -654,7 +654,7 @@ export function ScanRecommendationStep({
           <button
             type="button"
             onClick={onBackToAnalysis}
-            className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[#D7E6DC] px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#F8FAF7] cursor-pointer"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#B8D4C2] px-4 py-2 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
           >
             {backLabel || "Kembali ke Analisis"}
           </button>
@@ -724,7 +724,7 @@ export function ScanRecommendationStep({
                   type="button"
                   disabled={refreshingAi}
                   onClick={() => void handleRefreshAi()}
-                  className="inline-flex items-center gap-1 rounded-full bg-white border border-[#D7E6DC] px-2.5 py-0.5 text-[10px] font-semibold text-[#26372F] hover:bg-[#E5F0E6] cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1 rounded-full bg-white border border-[#B8D4C2] px-3 py-1 text-[11px] font-semibold text-[#26372F] shadow-xs hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className={`h-3 w-3 ${refreshingAi ? "animate-spin" : ""}`} />
                   <span>{refreshingAi ? "..." : "Perbarui"}</span>
@@ -754,10 +754,10 @@ export function ScanRecommendationStep({
                     setActiveSection("foods");
                     void applyFilters({ focus: "AUTO" });
                   }}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                     focusFilter === "AUTO"
-                      ? "bg-[#365B48] text-white"
-                      : "bg-[#F8FAF7] border border-[#D7E6DC] text-[#26372F] hover:bg-[#E5F0E6]"
+                      ? "bg-[#365B48] border border-[#365B48] text-white"
+                      : "bg-white border border-[#B8D4C2] text-[#26372F] hover:bg-[#E5F0E6] hover:border-[#365B48]"
                   }`}
                 >
                   Semua Prioritas
@@ -772,10 +772,10 @@ export function ScanRecommendationStep({
                         setActiveSection("foods");
                         void applyFilters({ focus: g.code });
                       }}
-                      className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                         active
-                          ? "bg-[#365B48] text-white"
-                          : "bg-[#F1C98B]/45 text-[#281900] hover:bg-[#F1C98B]/75"
+                          ? "bg-[#365B48] border border-[#365B48] text-white"
+                          : "bg-[#FFF6E5] border border-[#DFB66F] text-[#281900] hover:bg-[#F1C98B] hover:border-[#7E5700]"
                       }`}
                     >
                       {g.label} • sisa {formatNum(g.remaining, g.digits)} {g.unit}
@@ -789,13 +789,13 @@ export function ScanRecommendationStep({
           <button
             type="button"
             onClick={() => setShowAllNutrients((v) => !v)}
-            className="self-start sm:self-auto inline-flex items-center gap-1 text-xs font-semibold text-[#365B48] hover:underline cursor-pointer shrink-0"
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full bg-white border border-[#B8D4C2] px-3.5 py-1.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer shrink-0"
           >
             <span>{showAllNutrients ? "Sembunyikan rincian" : "Lihat rincian 9 nutrisi"}</span>
             {showAllNutrients ? (
-              <ChevronUp className="h-3.5 w-3.5" />
+              <ChevronUp className="h-3.5 w-3.5 text-[#365B48]" />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-3.5 w-3.5 text-[#365B48]" />
             )}
           </button>
         </div>
@@ -907,10 +907,10 @@ export function ScanRecommendationStep({
             <button
               type="button"
               onClick={() => setShowMoreFilters((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] cursor-pointer transition-all ${
                 showMoreFilters || prepFilter !== "ALL" || prefFilter !== "ALL" || sourceFilter !== "ALL"
-                  ? "border-[#365B48] bg-[#E5F0E6] text-[#26372F]"
-                  : "border-[#D7E6DC] bg-white text-[#53625A] hover:text-[#26372F]"
+                  ? "border-[#365B48] bg-[#E5F0E6] text-[#1D3B2C]"
+                  : "border-[#B8D4C2] bg-white text-[#26372F] hover:bg-[#F1F7F3] hover:border-[#365B48]"
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -921,7 +921,7 @@ export function ScanRecommendationStep({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-semibold text-[#365B48] hover:underline cursor-pointer px-1"
+                className="rounded-full bg-white border border-[#B8D4C2] px-3.5 py-1.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
               >
                 Reset
               </button>
@@ -1104,10 +1104,10 @@ export function ScanRecommendationStep({
                                 cost: item.estimated_cost_idr,
                               })
                             }
-                            className={`flex-1 rounded-full py-2 text-xs font-semibold transition cursor-pointer ${
+                            className={`flex-1 rounded-full py-2.5 px-3 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                               isSim
-                                ? "bg-[#365B48] text-white"
-                                : "bg-[#E5F0E6] text-[#26372F] hover:bg-[#D7E6DC]"
+                                ? "bg-[#365B48] border border-[#365B48] text-white shadow-sm hover:bg-[#2C4B3B]"
+                                : "bg-[#E5F0E6] border border-[#8BB59A] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white hover:border-[#365B48]"
                             }`}
                           >
                             {isSim ? "Terpilih ✓" : "+ Simulasikan"}
@@ -1116,7 +1116,7 @@ export function ScanRecommendationStep({
                           <button
                             type="button"
                             onClick={() => setDetailFood(item)}
-                            className="rounded-full border border-[#D7E6DC] px-3.5 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#F8FAF7] cursor-pointer"
+                            className="rounded-full bg-white border border-[#B8D4C2] px-4 py-2.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
                           >
                             Detail
                           </button>
@@ -1126,7 +1126,7 @@ export function ScanRecommendationStep({
                           type="button"
                           disabled={isSwapping}
                           onClick={() => void handleDislikeFood(item)}
-                          className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[#D7E6DC] bg-[#F8FAF7] py-1.5 text-[11px] font-medium text-[#53625A] transition hover:border-[#365B48] hover:text-[#26372F] disabled:opacity-50 cursor-pointer"
+                          className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[#E6B8AF] bg-[#FFF8F6] py-2 text-xs font-semibold text-[#8C2D19] shadow-xs transition-all hover:bg-[#FFEDEA] hover:border-[#BA1A1A]/60 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                         >
                           <ThumbsDown className="h-3.5 w-3.5" />
                           <span>
@@ -1209,7 +1209,7 @@ export function ScanRecommendationStep({
                           })),
                         })
                       }
-                      className="self-start rounded-full bg-[#365B48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2B4A3A] disabled:opacity-50 cursor-pointer"
+                      className="self-start rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
                     >
                       Tambahkan ke Rencana Makan
                     </button>
@@ -1279,10 +1279,10 @@ export function ScanRecommendationStep({
                             : 3500,
                         })
                       }
-                      className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                         isSelected
-                          ? "bg-[#365B48] text-white"
-                          : "bg-[#E5F0E6] text-[#26372F] hover:bg-[#D7E6DC]"
+                          ? "bg-[#365B48] border border-[#365B48] text-white"
+                          : "bg-[#E5F0E6] border border-[#8BB59A] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white hover:border-[#365B48]"
                       }`}
                     >
                       {isSelected ? "Dipilih ✓" : "Coba"}
@@ -1314,7 +1314,7 @@ export function ScanRecommendationStep({
                 <button
                   type="button"
                   onClick={onGoToConfirm}
-                  className="rounded-full bg-[#365B48] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2B4A3A] cursor-pointer"
+                  className="rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Simpan Hasil Scan
                 </button>
@@ -1322,7 +1322,7 @@ export function ScanRecommendationStep({
               <button
                 type="button"
                 onClick={() => onNavigate("jurnal")}
-                className="rounded-full border border-[#D7E6DC] px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#F8FAF7] cursor-pointer"
+                className="rounded-full bg-white border border-[#B8D4C2] px-4 py-2.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
               >
                 Lihat Jurnal Makanan
               </button>
@@ -1399,12 +1399,12 @@ export function ScanRecommendationStep({
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
                 disabled={actionBusy === "plan"}
                 onClick={() => void handleSaveSimulatedToPlan()}
-                className="rounded-full bg-[#365B48] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2B4A3A] disabled:opacity-50 cursor-pointer"
+                className="rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
               >
                 {actionBusy === "plan" ? "Menyimpan..." : "Tambahkan ke Rencana Makan"}
               </button>
@@ -1412,16 +1412,16 @@ export function ScanRecommendationStep({
                 type="button"
                 disabled={actionBusy === "shopping"}
                 onClick={() => void handleAddSimulatedToShopping()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#D7E6DC] px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-[#F8FAF7] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#B8D4C2] px-4 py-2.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
               >
-                <ShoppingBag className="h-3.5 w-3.5" />
+                <ShoppingBag className="h-3.5 w-3.5 text-[#365B48]" />
                 Buat Daftar Belanja
               </button>
               {onGoToConfirm && scan && (
                 <button
                   type="button"
                   onClick={onGoToConfirm}
-                  className="rounded-full border border-[#365B48] bg-white/80 px-4 py-2 text-xs font-semibold text-[#365B48] hover:bg-white cursor-pointer"
+                  className="rounded-full border border-[#365B48] bg-white px-4 py-2.5 text-xs font-semibold text-[#365B48] shadow-xs hover:bg-[#E5F0E6] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Simpan Hasil Scan
                 </button>
@@ -1429,7 +1429,7 @@ export function ScanRecommendationStep({
               <button
                 type="button"
                 onClick={() => onNavigate("jurnal")}
-                className="rounded-full border border-[#D7E6DC] bg-white/80 px-4 py-2 text-xs font-semibold text-[#26372F] hover:bg-white cursor-pointer"
+                className="rounded-full border border-[#B8D4C2] bg-white px-4 py-2.5 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#F1F7F3] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
               >
                 Lihat Jurnal
               </button>

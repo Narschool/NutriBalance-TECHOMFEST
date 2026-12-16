@@ -559,7 +559,7 @@ export function CatatMakananManual({
                 <button
                   type="button"
                   onClick={() => openCustomModal(query)}
-                  className="font-semibold text-[#365B48] hover:underline cursor-pointer shrink-0"
+                  className="rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer shrink-0"
                 >
                   + Input Makanan Custom
                 </button>
@@ -682,7 +682,7 @@ export function CatatMakananManual({
                 <button
                   type="button"
                   onClick={() => setDraftItems([])}
-                  className="text-[11px] font-medium text-[#BA1A1A] hover:underline cursor-pointer"
+                  className="rounded-full bg-[#FFF8F6] border border-[#E6B8AF] px-3 py-1 text-[11px] font-semibold text-[#8C2D19] shadow-xs hover:bg-[#FFEDEA] hover:border-[#BA1A1A]/60 active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Kosongkan
                 </button>

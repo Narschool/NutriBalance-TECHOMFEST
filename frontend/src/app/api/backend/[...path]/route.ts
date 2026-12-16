@@ -58,6 +58,19 @@ async function proxyHandler(
     }
 
     const upstreamContentType = upstream.headers.get("content-type") || "application/json";
+    if (upstream.status === 401) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "SESSION_EXPIRED",
+            message:
+              "Sesi login kamu sudah berakhir atau perlu diperbarui. Silakan masuk kembali.",
+          },
+        },
+        { status: 401 }
+      );
+    }
+
     const respBytes = await upstream.arrayBuffer();
     const res = new NextResponse(respBytes, {
       status: upstream.status,

@@ -38,3 +38,8 @@ body {
 h1, h2, h3, h4, .font-display {
   font-family: var(--font-display);
 }
+
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+}

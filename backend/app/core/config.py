@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Auth & Security
     JWT_SECRET_KEY: str = "dev-only-insecure-change-in-production-32bytes"
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     REFRESH_TOKEN_EXPIRE_DAYS: int = 14
     PASSWORD_RESET_EXPIRE_MINUTES: int = 30
     EMAIL_VERIFICATION_EXPIRE_HOURS: int = 24

@@ -33,7 +33,51 @@ export class ApiClientError extends Error {
   }
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+type SessionExpiredListener = () => void;
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+let inFlightSessionRecovery: Promise<boolean> | null = null;
+
+export function onSessionExpired(listener: SessionExpiredListener): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function notifySessionExpired(): void {
+  for (const listener of sessionExpiredListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors
+    }
+  }
+}
+
+async function tryRecoverBackendSession(): Promise<boolean> {
+  if (inFlightSessionRecovery) return inFlightSessionRecovery;
+  inFlightSessionRecovery = (async () => {
+    try {
+      const check = await fetch("/api/auth/me", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!check.ok) return false;
+      const body = (await check.json()) as {
+        authenticated?: boolean;
+        mode?: string;
+      };
+      return Boolean(body.authenticated && body.mode === "backend");
+    } catch {
+      return false;
+    } finally {
+      inFlightSessionRecovery = null;
+    }
+  })();
+  return inFlightSessionRecovery;
+}
+
+async function requestJson<T>(url: string, init?: RequestInit, _retried = false): Promise<T> {
   const res = await fetch(url, {
     ...init,
     credentials: "include",
@@ -42,6 +86,16 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       ...(init?.headers || {}),
     },
   });
+
+  if (res.status === 401 && url.startsWith("/api/backend/")) {
+    if (!_retried) {
+      const recovered = await tryRecoverBackendSession();
+      if (recovered) {
+        return requestJson<T>(url, init, true);
+      }
+    }
+    notifySessionExpired();
+  }
 
   const text = await res.text();
   let data: unknown = null;
@@ -64,9 +118,11 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       )?.error || null;
     const detailMsg = Array.isArray(errObj?.details) ? errObj.details[0]?.msg : undefined;
     const finalMsg =
-      errObj?.code === "VALIDATION_ERROR" && detailMsg
-        ? detailMsg
-        : errObj?.message || `Permintaan gagal (${res.status})`;
+      res.status === 401
+        ? "Sesi login kamu sudah berakhir atau perlu diperbarui. Silakan masuk kembali."
+        : errObj?.code === "VALIDATION_ERROR" && detailMsg
+          ? detailMsg
+          : errObj?.message || `Permintaan gagal (${res.status})`;
     throw new ApiClientError(finalMsg, errObj?.code || "HTTP_ERROR", res.status);
   }
 

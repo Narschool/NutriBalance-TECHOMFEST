@@ -371,7 +371,7 @@ export function CatatBiayaView({
           <button
             type="button"
             onClick={openBudgetModal}
-            className="font-semibold text-[#365B48] underline"
+            className="rounded-full bg-white border border-[#B8D4C2] px-3 py-1 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
           >
             Ubah
           </button>
@@ -420,7 +420,7 @@ export function CatatBiayaView({
             <button
               type="button"
               onClick={openBudgetModal}
-              className="text-xs font-semibold text-[#365B48] hover:underline"
+              className="rounded-full bg-white border border-[#B8D4C2] px-3 py-1 text-xs font-semibold text-[#26372F] shadow-xs hover:bg-[#E5F0E6] hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
             >
               Ubah
             </button>
