@@ -246,8 +246,17 @@ class RecommendationService:
         scored_items: list[tuple[float, RecommendedFoodOut, list[str]]] = []
         target_by_code = {g.nutrient_code: g.daily_target for g in gap_report.gaps}
 
-        for food in self.catalog.get_all_foods():
-            grams = self._default_portion_grams(food)
+        all_foods = self.catalog.get_all_foods()
+        all_food_ids = [f.id for f in all_foods]
+        bulk_convs = self.catalog.get_bulk_serving_conversions(all_food_ids)
+        bulk_nutrients = self.catalog.get_bulk_nutrients_per_100g(all_food_ids)
+
+        for food in all_foods:
+            conversions = bulk_convs.get(food.id, [])
+            grams = next(
+                (conv.grams_per_unit for conv, _su in conversions if conv.is_default),
+                100.0,
+            )
             elig = evaluate_food_eligibility(
                 food=food,
                 user_allergens=allergies,
@@ -262,8 +271,7 @@ class RecommendationService:
             if not elig.eligible:
                 continue
 
-            rows = self.catalog.get_nutrients_for_food(food.id)
-            per_100g = {nd.code: (fn.amount_per_100g if fn else None) for nd, fn in rows}
+            per_100g = bulk_nutrients.get(food.id, {})
 
             contributions: dict[str, float] = {}
             score = 0.0

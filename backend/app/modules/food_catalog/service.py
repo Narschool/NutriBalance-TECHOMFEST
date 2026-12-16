@@ -79,8 +79,56 @@ class FoodCatalogService:
         self, query: str | None, category_code: str | None, limit: int, offset: int
     ) -> FoodSearchResponse:
         foods, total = self.repo.search_foods(query, category_code, limit, offset)
+        if not foods:
+            return FoodSearchResponse(items=[], total=total, limit=limit, offset=offset)
+
+        food_ids = [f.id for f in foods]
+        cats_map = self.repo.get_categories_map({f.category_id for f in foods})
+        dvs_map = self.repo.get_dataset_versions_map({f.dataset_version_id for f in foods})
+        macros_map = self.repo.get_bulk_nutrients_per_100g(
+            food_ids, ("energy_kcal", "protein_g", "carbs_g", "fat_g")
+        )
+        convs_map = self.repo.get_bulk_serving_conversions(food_ids)
+
+        items: list[FoodSummaryOut] = []
+        for food in foods:
+            cat = cats_map.get(food.category_id)
+            dv = dvs_map.get(food.dataset_version_id)
+            macros = macros_map.get(food.id, {})
+            conversions = convs_map.get(food.id, [])
+            items.append(
+                FoodSummaryOut(
+                    id=food.id,
+                    tkpi_code=food.tkpi_code,
+                    name_id=food.name_id,
+                    name_en=food.name_en,
+                    category_code=cat.code if cat else "unknown",
+                    category_name_id=cat.name_id if cat else "Lainnya",
+                    dataset_version_code=dv.code if dv else "unknown",
+                    allergen_tags=list(food.allergen_tags_json or []),
+                    dietary_tags=list(food.dietary_tags_json or []),
+                    ingredient_data_complete=food.ingredient_data_complete,
+                    estimated_price_idr_per_100g=food.estimated_price_idr_per_100g,
+                    typical_prep_minutes=food.typical_prep_minutes,
+                    energy_kcal_per_100g=macros.get("energy_kcal"),
+                    protein_g_per_100g=macros.get("protein_g"),
+                    carbs_g_per_100g=macros.get("carbs_g"),
+                    fat_g_per_100g=macros.get("fat_g"),
+                    serving_units=[
+                        ServingUnitConversionOut(
+                            serving_unit_id=su.id,
+                            unit_code=su.code,
+                            unit_name_id=su.name_id,
+                            unit_name_en=su.name_en,
+                            grams_per_unit=conv.grams_per_unit,
+                            is_default=conv.is_default,
+                        )
+                        for conv, su in conversions
+                    ],
+                )
+            )
         return FoodSearchResponse(
-            items=[self._to_summary(f) for f in foods],
+            items=items,
             total=total,
             limit=limit,
             offset=offset,

@@ -140,3 +140,60 @@ class FoodCatalogRepository:
                 select(NutrientDefinition).order_by(NutrientDefinition.display_order.asc())
             ).all()
         )
+
+    def get_categories_map(
+        self, category_ids: set[uuid.UUID]
+    ) -> dict[uuid.UUID, FoodCategory]:
+        if not category_ids:
+            return {}
+        rows = self.db.scalars(
+            select(FoodCategory).where(FoodCategory.id.in_(category_ids))
+        ).all()
+        return {c.id: c for c in rows}
+
+    def get_dataset_versions_map(
+        self, dv_ids: set[uuid.UUID]
+    ) -> dict[uuid.UUID, DatasetVersion]:
+        if not dv_ids:
+            return {}
+        rows = self.db.scalars(
+            select(DatasetVersion).where(DatasetVersion.id.in_(dv_ids))
+        ).all()
+        return {dv.id: dv for dv in rows}
+
+    def get_bulk_nutrients_per_100g(
+        self,
+        food_ids: list[uuid.UUID],
+        codes: tuple[str, ...] | None = None,
+    ) -> dict[uuid.UUID, dict[str, float | None]]:
+        if not food_ids:
+            return {}
+        stmt = (
+            select(FoodNutrient.food_id, NutrientDefinition.code, FoodNutrient.amount_per_100g)
+            .join(NutrientDefinition, FoodNutrient.nutrient_id == NutrientDefinition.id)
+            .where(FoodNutrient.food_id.in_(food_ids))
+        )
+        if codes is not None:
+            stmt = stmt.where(NutrientDefinition.code.in_(codes))
+        result: dict[uuid.UUID, dict[str, float | None]] = {fid: {} for fid in food_ids}
+        for fid, code, amount in self.db.execute(stmt).all():
+            result.setdefault(fid, {})[code] = amount
+        return result
+
+    def get_bulk_serving_conversions(
+        self, food_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, list[tuple[FoodUnitConversion, ServingUnit]]]:
+        if not food_ids:
+            return {}
+        stmt = (
+            select(FoodUnitConversion, ServingUnit)
+            .join(ServingUnit, FoodUnitConversion.serving_unit_id == ServingUnit.id)
+            .where(FoodUnitConversion.food_id.in_(food_ids))
+            .order_by(FoodUnitConversion.is_default.desc(), ServingUnit.code.asc())
+        )
+        result: dict[uuid.UUID, list[tuple[FoodUnitConversion, ServingUnit]]] = {
+            fid: [] for fid in food_ids
+        }
+        for conv, su in self.db.execute(stmt).all():
+            result.setdefault(conv.food_id, []).append((conv, su))
+        return result

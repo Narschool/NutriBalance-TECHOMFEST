@@ -26,9 +26,11 @@ def build_engine(database_url: str | None = None) -> Engine:
     if is_sqlite:
         kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
     elif os.environ.get("VERCEL"):
-        # Avoid exhausting serverless Postgres connections across ephemeral function instances
-        kwargs["poolclass"] = NullPool
+        # Keep a tiny warm pool per Fluid Compute instance (Neon pooled URL uses PgBouncer)
         kwargs["pool_pre_ping"] = True
+        kwargs["pool_size"] = 2
+        kwargs["max_overflow"] = 4
+        kwargs["pool_recycle"] = 300
     else:
         kwargs["pool_pre_ping"] = True
         kwargs["pool_size"] = settings.DB_POOL_SIZE
