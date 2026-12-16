@@ -15,7 +15,9 @@ def build_engine(database_url: str | None = None) -> Engine:
     settings = get_settings()
     url = database_url or settings.DATABASE_URL
     if url.startswith("postgres://"):
-        url = "postgresql+psycopg2://" + url[len("postgres://") :]
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
     is_sqlite = url.startswith("sqlite")
     kwargs: dict = {
         "echo": settings.DB_ECHO,

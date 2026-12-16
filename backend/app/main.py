@@ -47,6 +47,7 @@ def _sync_dev_sqlite_schema() -> None:
 
 
 _DB_BOOTSTRAPPED = False
+_PG_BOOTSTRAP_LOCK_KEY = 739182731
 
 
 def _ensure_db_bootstrapped() -> None:
@@ -55,11 +56,35 @@ def _ensure_db_bootstrapped() -> None:
         return
     settings = get_settings()
     if settings.APP_ENV in {"development", "test"} or settings.AUTO_BOOTSTRAP_DB:
-        Base.metadata.create_all(bind=engine)
-        _sync_dev_sqlite_schema()
-        with SessionLocal() as db:
-            seed_food_catalog(db)
-            seed_synergy_rules(db)
+        if engine.dialect.name == "postgresql":
+            # Fast-path: if schema & seed already exist on shared Postgres, skip DDL/seeding
+            try:
+                with engine.connect() as conn:
+                    has_food = conn.execute(text("SELECT 1 FROM foods LIMIT 1")).scalar()
+                    has_rule = conn.execute(
+                        text("SELECT 1 FROM nutrient_synergy_rules LIMIT 1")
+                    ).scalar()
+                    if has_food and has_rule:
+                        _DB_BOOTSTRAPPED = True
+                        return
+            except Exception:
+                pass
+            # Serialize first-time Postgres bootstrap using PgBouncer-safe transaction advisory lock
+            with engine.begin() as lock_conn:
+                lock_conn.execute(text(f"SELECT pg_advisory_xact_lock({_PG_BOOTSTRAP_LOCK_KEY})"))
+                Base.metadata.create_all(bind=lock_conn)
+            with SessionLocal() as db:
+                try:
+                    seed_food_catalog(db)
+                    seed_synergy_rules(db)
+                except Exception:
+                    db.rollback()
+        else:
+            Base.metadata.create_all(bind=engine)
+            _sync_dev_sqlite_schema()
+            with SessionLocal() as db:
+                seed_food_catalog(db)
+                seed_synergy_rules(db)
     _DB_BOOTSTRAPPED = True
 
 

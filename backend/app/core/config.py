@@ -86,7 +86,9 @@ class Settings(BaseSettings):
         if os.environ.get("VERCEL") and value.startswith("sqlite:///./"):
             return "sqlite:////tmp/nutribalance.db"
         if value.startswith("postgres://"):
-            return "postgresql+psycopg2://" + value[len("postgres://") :]
+            return "postgresql+psycopg://" + value[len("postgres://") :]
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value[len("postgresql://") :]
         return value
 
     @field_validator("LOCAL_STORAGE_PATH", mode="after")
