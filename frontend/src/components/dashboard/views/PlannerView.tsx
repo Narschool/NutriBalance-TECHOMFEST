@@ -90,25 +90,40 @@ function formatRupiah(amount: number): string {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
-function buildInitialComposition(foods: FoodSummary[]): ComposedMenuItem[] {
-  const findFood = (keywords: string[]) =>
-    foods.find((f) => keywords.some((kw) => f.name_id.toLowerCase().includes(kw)));
+function buildInitialSlotMap(
+  mealPlans: MealPlanResponse[],
+  foods: FoodSummary[]
+): Record<PlannerMealType, ComposedMenuItem[]> {
+  const map: Record<PlannerMealType, ComposedMenuItem[]> = {
+    breakfast: [],
+    lunch: [],
+    dinner: [],
+    snack: [],
+  };
+  const validSlots: PlannerMealType[] = ["breakfast", "lunch", "dinner", "snack"];
+  const foodById = new Map(foods.map((f) => [f.id, f]));
 
-  const picks: ComposedMenuItem[] = [];
-  const rice = findFood(["nasi putih", "nasi merah", "nasi"]);
-  const tempe = findFood(["tempe"]);
-  const spinach = findFood(["bayam"]);
-
-  if (rice) picks.push({ food: rice, portionGrams: 150 });
-  if (tempe) picks.push({ food: tempe, portionGrams: 100 });
-  if (spinach) picks.push({ food: spinach, portionGrams: 150 });
-
-  if (picks.length === 0) {
-    for (const f of foods.slice(0, 3)) {
-      picks.push({ food: f, portionGrams: 100 });
+  // Hydrate each slot independently from saved meal plans (never duplicate across slots)
+  for (const plan of mealPlans) {
+    for (const pm of plan.planned_meals || []) {
+      const slot = pm.meal_type as PlannerMealType;
+      if (!validSlots.includes(slot) || map[slot].length > 0) continue;
+      const hydrated: ComposedMenuItem[] = [];
+      for (const it of pm.items || []) {
+        const matched = foodById.get(it.food_id);
+        if (matched) {
+          hydrated.push({
+            food: matched,
+            portionGrams: Math.max(10, Math.round(it.portion_grams || 100)),
+          });
+        }
+      }
+      if (hydrated.length > 0) {
+        map[slot] = hydrated;
+      }
     }
   }
-  return picks;
+  return map;
 }
 
 export function PlannerView({
@@ -127,12 +142,24 @@ export function PlannerView({
   onSurpriseMenu,
   onBackHome,
 }: PlannerViewProps) {
-  const [mealType, setMealType] = useState<PlannerMealType>("lunch");
+  const [mealType, setMealType] = useState<PlannerMealType>("breakfast");
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilterKey>("all");
-  const [composedItems, setComposedItems] = useState<ComposedMenuItem[]>(() =>
-    buildInitialComposition(foods)
+  const [itemsBySlot, setItemsBySlot] = useState<Record<PlannerMealType, ComposedMenuItem[]>>(() =>
+    buildInitialSlotMap(mealPlans, foods)
   );
+  const hydratedFromPlansRef = useRef(false);
+
+  const composedItems = itemsBySlot[mealType];
+  const setComposedItems = (
+    updater: ComposedMenuItem[] | ((prev: ComposedMenuItem[]) => ComposedMenuItem[])
+  ) => {
+    setItemsBySlot((prevMap) => {
+      const current = prevMap[mealType];
+      const next = typeof updater === "function" ? updater(current) : updater;
+      return { ...prevMap, [mealType]: next };
+    });
+  };
   const [portionBudget, setPortionBudget] = useState<number>(() => {
     const daily = profile.active_budget?.daily_budget ?? 25000;
     return Math.min(50000, Math.max(5000, Math.round(daily / 2 / 500) * 500 || 15000));
@@ -158,19 +185,25 @@ export function PlannerView({
   const [checkedShoppingIds, setCheckedShoppingIds] = useState<Record<string, boolean>>({});
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
 
-  // Ensure initial items populate cleanly if foods finished loading after mount
+  // Hydrate empty slots once if saved mealPlans/foods finished loading after mount
   useEffect(() => {
-    if (composedItems.length === 0 && foods.length > 0) {
-      setComposedItems(buildInitialComposition(foods));
-    }
-  }, [foods, composedItems.length]);
+    if (hydratedFromPlansRef.current || foods.length === 0 || mealPlans.length === 0) return;
+    hydratedFromPlansRef.current = true;
+    const fromPlans = buildInitialSlotMap(mealPlans, foods);
+    setItemsBySlot((prev) => ({
+      breakfast: prev.breakfast.length > 0 ? prev.breakfast : fromPlans.breakfast,
+      lunch: prev.lunch.length > 0 ? prev.lunch : fromPlans.lunch,
+      dinner: prev.dinner.length > 0 ? prev.dinner : fromPlans.dinner,
+      snack: prev.snack.length > 0 ? prev.snack : fromPlans.snack,
+    }));
+  }, [foods, mealPlans]);
 
   const onSimulateMenuRef = useRef(onSimulateMenu);
   onSimulateMenuRef.current = onSimulateMenu;
 
   const composedSignature = useMemo(
-    () => composedItems.map((it) => `${it.food.id}:${it.portionGrams}`).join("|"),
-    [composedItems]
+    () => `${mealType}|${composedItems.map((it) => `${it.food.id}:${it.portionGrams}`).join("|")}`,
+    [mealType, composedItems]
   );
 
   // Run deterministic backend simulation whenever composedItems change
@@ -654,9 +687,14 @@ export function PlannerView({
         {/* Column 1 (Desktop Left): Pustaka Bahan Pangan */}
         <section className="hidden lg:flex lg:col-span-4 rounded-3xl bg-white border border-[#D7E6DC] p-6 shadow-xs flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-lg font-semibold text-[#26372F]">
-              Pustaka Bahan Pangan
-            </h3>
+            <div>
+              <h3 className="font-display text-lg font-semibold text-[#26372F]">
+                Pustaka Bahan Pangan
+              </h3>
+              <p className="text-[11px] font-medium text-[#365B48]">
+                Menambahkan ke: Menu {activeSlot.titleLabel}
+              </p>
+            </div>
             <span className="text-[11px] font-medium text-[#53625A]">
               {filteredLibraryFoods.length} aman
             </span>
@@ -721,7 +759,7 @@ export function PlannerView({
                   <button
                     type="button"
                     onClick={() => handleAddIngredient(food)}
-                    className="shrink-0 rounded-full bg-[#E5F0E6] px-3 py-1.5 text-xs font-semibold text-[#26372F] hover:bg-[#d7e8d9] cursor-pointer"
+                    className="shrink-0 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     + Tambah
                   </button>
@@ -734,14 +772,14 @@ export function PlannerView({
         {/* Column 2 (Center): Komposisi Menu + Mobile Hero + Synergy Card */}
         <div className="lg:col-span-4 flex flex-col gap-4">
           {/* Mobile Hero Dish Summary Card */}
-          <section className="lg:hidden rounded-3xl bg-white border border-[#D7E6DC] p-4 shadow-xs flex flex-col gap-3">
+          <section className="lg:hidden rounded-3xl bg-white border border-[#D7E6DC] p-4 shadow-xs flex flex-col gap-2.5">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-display text-lg font-semibold text-[#26372F]">
                   {composedTitle}
                 </h3>
                 <p className="text-xs text-[#53625A]">
-                  Makan {activeSlot.titleLabel} • TKPI 2020
+                  Menu {activeSlot.titleLabel} • {composedItems.length} bahan • TKPI 2020
                 </p>
               </div>
               <span className="font-display text-[22px] font-bold text-[#365B48] shrink-0">
@@ -749,13 +787,7 @@ export function PlannerView({
               </span>
             </div>
 
-            <img
-              src="/images/hero-bowl.jpg"
-              alt={composedTitle}
-              className="h-40 w-full rounded-[20px] object-cover border border-[#D7E6DC]"
-            />
-
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center justify-between pt-2 border-t border-[#D7E6DC]">
               <span className="text-xs font-semibold text-[#53625A]">Estimasi Biaya</span>
               <span className="font-display text-base font-semibold text-[#365B48]">
                 {formatRupiah(localSummary.cost)} / porsi
@@ -771,7 +803,9 @@ export function PlannerView({
                 <h3 className="font-display text-lg font-semibold text-[#26372F]">
                   Komposisi Menu {activeSlot.titleLabel}
                 </h3>
-                <p className="text-xs text-[#53625A]">Sesuaikan porsi dalam gram</p>
+                <p className="text-xs text-[#53625A]">
+                  Tiap waktu makan tersusun terpisah • Sesuaikan porsi dalam gram
+                </p>
               </div>
               <span className="rounded-full bg-[#E5F0E6] px-3 py-1 text-xs font-semibold text-[#26372F] shrink-0">
                 {composedItems.length} bahan
@@ -781,50 +815,68 @@ export function PlannerView({
             {/* Mobile Komposisi Header + Add Button */}
             <div className="flex lg:hidden items-center justify-between gap-2">
               <h3 className="font-display text-base font-semibold text-[#26372F]">
-                Komposisi Bahan
+                Komposisi Menu {activeSlot.titleLabel}
               </h3>
               <button
                 type="button"
                 onClick={() => setMobileLibraryOpen(true)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] px-3 py-1 text-xs font-semibold text-[#26372F] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Tambah Bahan</span>
               </button>
             </div>
 
-            {/* Meal Slot Selector Pills */}
+            {/* Meal Slot Selector Pills (Per-Slot Independent Plans) */}
             <div className="grid grid-cols-4 gap-1.5">
-              {MEAL_SLOTS.map((slot) => (
-                <button
-                  key={slot.value}
-                  type="button"
-                  onClick={() => setMealType(slot.value)}
-                  className={`rounded-full py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
-                    mealType === slot.value
-                      ? "bg-[#365B48] text-white"
-                      : "bg-[#F8FAF7] border border-[#D7E6DC] text-[#53625A] hover:text-[#26372F]"
-                  }`}
-                >
-                  {slot.label}
-                </button>
-              ))}
+              {MEAL_SLOTS.map((slot) => {
+                const slotCount = itemsBySlot[slot.value].length;
+                const active = mealType === slot.value;
+                return (
+                  <button
+                    key={slot.value}
+                    type="button"
+                    onClick={() => {
+                      setMealType(slot.value);
+                      setReplacingFoodId(null);
+                      setSaveSuccessMsg(null);
+                      setErrorMsg(null);
+                    }}
+                    className={`rounded-full py-2 px-1.5 text-[11px] font-semibold cursor-pointer transition-all active:scale-[0.98] ${
+                      active
+                        ? "bg-[#365B48] border-[1.5px] border-[#264636] text-white shadow-xs"
+                        : slotCount > 0
+                          ? "bg-[#E5F0E6] border-[1.5px] border-[#8BB59A] text-[#1D3B2C] hover:border-[#365B48]"
+                          : "bg-[#F8FAF7] border-[1.5px] border-[#D7E6DC] text-[#53625A] hover:border-[#365B48]/50 hover:text-[#26372F]"
+                    }`}
+                  >
+                    <span>{slot.label}</span>
+                    {slotCount > 0 && (
+                      <span
+                        className={`ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                          active ? "bg-white/20 text-white" : "bg-[#365B48] text-white"
+                        }`}
+                      >
+                        {slotCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-
-            {/* Desktop Dish Photo */}
-            <img
-              src="/images/hero-bowl.jpg"
-              alt={composedTitle}
-              className="hidden lg:block h-40 w-full rounded-[20px] object-cover border border-[#D7E6DC]"
-            />
 
             {/* Composed Ingredient Rows */}
             <div className="flex flex-col gap-2">
               {composedItems.length === 0 ? (
-                <p className="rounded-[20px] border border-dashed border-[#D7E6DC] p-4 text-center text-xs text-[#53625A]">
-                  Pilih bahan dari Pustaka di sebelah kiri atau klik{" "}
-                  <strong>Kejutkan Saya</strong>.
-                </p>
+                <div className="rounded-[20px] border border-dashed border-[#B8D4C2] bg-[#F8FAF7] p-5 text-center space-y-2">
+                  <p className="text-xs font-semibold text-[#26372F]">
+                    Menu {activeSlot.titleLabel} masih kosong
+                  </p>
+                  <p className="text-xs text-[#53625A]">
+                    Tambahkan bahan khusus untuk <strong>Menu {activeSlot.titleLabel}</strong> dari
+                    Pustaka di samping atau klik <strong>Kejutkan Saya</strong>.
+                  </p>
+                </div>
               ) : (
                 composedItems.map((item) => {
                   const ratio = item.portionGrams / 100;
@@ -1054,11 +1106,11 @@ export function PlannerView({
               type="button"
               disabled={savingPlan}
               onClick={() => void handleSavePlanClick()}
-              className="w-full rounded-full bg-[#365B48] py-3.5 text-sm font-semibold text-white hover:bg-[#2C4B3B] disabled:opacity-60 cursor-pointer"
+              className="w-full rounded-full bg-[#365B48] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
             >
               {savingPlan
                 ? "Menyimpan Rencana..."
-                : "Simpan ke Rencana Harian"}
+                : `Simpan Menu ${activeSlot.titleLabel} ke Rencana`}
             </button>
             <button
               type="button"

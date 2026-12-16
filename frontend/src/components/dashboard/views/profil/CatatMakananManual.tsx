@@ -71,6 +71,13 @@ function parseOptionalNumber(raw: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+const DEFAULT_TIME_BY_SLOT: Record<MealResponse["meal_type"], string> = {
+  breakfast: "07:30",
+  lunch: "12:30",
+  dinner: "19:00",
+  snack: "16:00",
+};
+
 export function CatatMakananManual({
   initialMealType,
   initialDate,
@@ -84,16 +91,36 @@ export function CatatMakananManual({
 }: CatatMakananManualProps) {
   const [mealType, setMealType] = useState<MealResponse["meal_type"]>(initialMealType);
   const [consumedDate, setConsumedDate] = useState(initialDate);
-  const [consumedTime, setConsumedTime] = useState("12:30");
+  const [consumedTime, setConsumedTime] = useState(
+    DEFAULT_TIME_BY_SLOT[initialMealType] || "12:30"
+  );
 
   const [query, setQuery] = useState("");
   const [categoryCode, setCategoryCode] = useState("");
   const [selectedFoodId, setSelectedFoodId] = useState(foods[0]?.id || "");
   const [quantity, setQuantity] = useState(1);
   const [selectedUnitKey, setSelectedUnitKey] = useState("default");
-  const [draftItems, setDraftItems] = useState<DraftMealItem[]>([]);
+  const [draftsBySlot, setDraftsBySlot] = useState<
+    Record<MealResponse["meal_type"], DraftMealItem[]>
+  >({
+    breakfast: [],
+    lunch: [],
+    dinner: [],
+    snack: [],
+  });
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const draftItems = draftsBySlot[mealType];
+  const setDraftItems = (
+    updater: DraftMealItem[] | ((prev: DraftMealItem[]) => DraftMealItem[])
+  ) => {
+    setDraftsBySlot((prevMap) => {
+      const current = prevMap[mealType];
+      const next = typeof updater === "function" ? updater(current) : updater;
+      return { ...prevMap, [mealType]: next };
+    });
+  };
 
   // Custom Food Modal State
   const [customModalOpen, setCustomModalOpen] = useState(false);
@@ -392,18 +419,30 @@ export function CatatMakananManual({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {MEAL_TYPE_OPTIONS.map((opt) => {
                 const active = mealType === opt.value;
+                const slotCount = draftsBySlot[opt.value].length;
                 return (
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setMealType(opt.value)}
-                    className={`rounded-[20px] px-3 py-2.5 text-xs font-semibold cursor-pointer transition-colors ${
+                    onClick={() => {
+                      setMealType(opt.value);
+                      setConsumedTime(DEFAULT_TIME_BY_SLOT[opt.value]);
+                      setErrorMsg(null);
+                    }}
+                    className={`rounded-[20px] px-3 py-2.5 text-xs font-semibold cursor-pointer transition-all active:scale-[0.98] inline-flex items-center justify-center gap-1.5 ${
                       active
-                        ? "bg-[#E5F0E6] border-2 border-[#365B48] text-[#26372F]"
-                        : "bg-white border border-[#D7E6DC] text-[#26372F] hover:bg-[#F8FAF7]"
+                        ? "bg-[#E5F0E6] border-2 border-[#365B48] text-[#1D3B2C] shadow-xs"
+                        : slotCount > 0
+                          ? "bg-[#F1F7F3] border border-[#8BB59A] text-[#26372F] hover:border-[#365B48]"
+                          : "bg-white border border-[#D7E6DC] text-[#26372F] hover:bg-[#F8FAF7]"
                     }`}
                   >
-                    {opt.label}
+                    <span>{opt.label}</span>
+                    {slotCount > 0 && (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#365B48] px-1 text-[10px] font-bold text-white">
+                        {slotCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -750,9 +789,9 @@ export function CatatMakananManual({
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="w-full rounded-full bg-[#365B48] py-3 text-sm font-semibold text-white hover:bg-[#2C4B3B] disabled:opacity-60 cursor-pointer"
+              className="w-full rounded-full bg-[#365B48] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
             >
-              {saving ? "Menyimpan..." : "Simpan ke Profil Gizi"}
+              {saving ? "Menyimpan..." : `Simpan ${mealLabel} ke Profil Gizi`}
             </button>
             <button
               type="button"

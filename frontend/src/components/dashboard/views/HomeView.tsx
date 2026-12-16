@@ -22,9 +22,7 @@ import type {
   NourishQuestSummaryResponse,
 } from "@/lib/types";
 
-type ViewState = "normal" | "memuat" | "kosong" | "error";
-
-interface HomeViewProps {
+type HomeViewProps = {
   daily: DailyNutritionDetail;
   mealCombos: MealRecommendationsResponse;
   latestCheckin: MoodCheckinResponse | null;
@@ -43,7 +41,7 @@ interface HomeViewProps {
     academic_workload: number;
   }) => Promise<unknown>;
   onCompleteQuest: (questCode: string) => Promise<unknown> | void;
-}
+};
 
 const MOOD_OPTIONS: Array<{
   value: "happy" | "calm" | "anxious" | "tired" | "overwhelmed";
@@ -68,7 +66,6 @@ export function HomeView({
   onSubmitCheckin,
   onCompleteQuest,
 }: HomeViewProps) {
-  const [viewMode, setViewMode] = useState<ViewState>("normal");
   const [hydration, setHydration] = useState(5);
   const [selectedMood, setSelectedMood] = useState<
     "happy" | "calm" | "anxious" | "tired" | "overwhelmed"
@@ -188,30 +185,8 @@ export function HomeView({
 
       {/* Quick Access Card */}
       <section className="md:rounded-3xl md:bg-white md:border md:border-[#D7E6DC] md:p-4 md:shadow-xs flex flex-col gap-3">
-        <div className="hidden md:flex flex-wrap items-center justify-between gap-2">
+        <div className="hidden md:flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold text-[#26372F]">Akses Cepat</h2>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-[#53625A] mr-1">Tampilan:</span>
-            {(
-              [
-                { id: "normal", label: "Normal", cls: "bg-[#E5F0E6] text-[#26372F]" },
-                { id: "memuat", label: "Memuat", cls: "bg-[#F8FAF7] border border-[#D7E6DC] text-[#26372F]" },
-                { id: "kosong", label: "Kosong", cls: "bg-[#F8FAF7] border border-[#D7E6DC] text-[#26372F]" },
-                { id: "error", label: "Error", cls: "bg-[#FFEDEA] text-[#690005]" },
-              ] as const
-            ).map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setViewMode(pill.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-opacity ${
-                  pill.cls
-                } ${viewMode === pill.id ? "ring-1 ring-[#365B48]" : "opacity-80 hover:opacity-100"}`}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* 5 Quick Actions (Responsive Grid) */}
@@ -268,62 +243,8 @@ export function HomeView({
         </div>
       </section>
 
-      {/* View State Previews (Memuat / Kosong / Error) */}
-      {viewMode === "memuat" && (
-        <div className="rounded-3xl bg-white border border-[#D7E6DC] p-6 animate-pulse flex flex-col gap-3">
-          <div className="h-5 w-48 rounded bg-[#E5F0E6]" />
-          <div className="grid grid-cols-4 gap-4">
-            <div className="h-24 rounded-2xl bg-[#F8FAF7]" />
-            <div className="h-24 rounded-2xl bg-[#F8FAF7]" />
-            <div className="h-24 rounded-2xl bg-[#F8FAF7]" />
-            <div className="h-24 rounded-2xl bg-[#F8FAF7]" />
-          </div>
-        </div>
-      )}
-
-      {viewMode === "kosong" && (
-        <div className="rounded-3xl bg-white border border-[#D7E6DC] p-8 text-center flex flex-col items-center gap-3">
-          <Sparkles className="h-8 w-8 text-[#365B48]" />
-          <h3 className="font-display text-lg font-semibold">Belum Ada Catatan Hari Ini</h3>
-          <p className="max-w-md text-sm text-[#53625A]">
-            Catatan makanmu masih kosong—tidak masalah! Kamu bisa foto makanan atau catat menu
-            sederhana kapan saja.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate("jurnal")}
-            className="rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
-          >
-            Catat Makanan Pertama
-          </button>
-        </div>
-      )}
-
-      {viewMode === "error" && (
-        <div className="rounded-3xl bg-[#FFEDEA] border border-[#690005]/20 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-display text-base font-semibold text-[#690005]">
-              Koneksi ke layanan ringkasan sempat terganggu
-            </h3>
-            <p className="text-xs text-[#690005]/90 mt-1">
-              Data jurnal makanan manual tetap aman. Coba muat ulang atau kembali ke tampilan normal.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setViewMode("normal")}
-            className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#690005] border border-[#690005]/20 cursor-pointer"
-          >
-            Coba Lagi
-          </button>
-        </div>
-      )}
-
-      {/* Normal View Content */}
-      {viewMode === "normal" && (
-        <>
-          {/* Row 1: Today Balance Summary (Desktop) + 15-Second Mood Check-in */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
+      {/* Row 1: Today Balance Summary (Desktop) + 15-Second Mood Check-in */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
             {/* Ringkasan Keseimbangan Hari Ini (Desktop Card) */}
             <section className="hidden md:flex lg:col-span-7 rounded-3xl bg-white border border-[#D7E6DC] p-6 shadow-xs flex-col justify-between gap-4">
               <div className="flex items-center justify-between">
@@ -591,8 +512,6 @@ export function HomeView({
               </button>
             </section>
           </div>
-        </>
-      )}
     </div>
   );
 }
