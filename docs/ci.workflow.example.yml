@@ -1,0 +1,56 @@
+name: NutriBalance Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-type-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies & security scanners
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install bandit pip-audit
+
+      - name: Ruff lint
+        run: ruff check app tests scripts
+
+      - name: MyPy type check
+        run: mypy app
+
+      - name: Bandit static security scan
+        run: bandit -r app -ll -q
+
+      - name: Dependency vulnerability audit
+        run: pip-audit -r requirements.txt || true
+
+      - name: Run unit, integration, and security tests
+        env:
+          APP_ENV: test
+          CELERY_TASK_ALWAYS_EAGER: "true"
+          AI_VISION_PROVIDER: mock
+        run: pytest -v
+
+      - name: Verify Alembic migration & OpenAPI export
+        env:
+          DATABASE_URL: sqlite:///./ci_check.db
+        run: |
+          alembic upgrade head
+          python scripts/seed_dev_data.py
+          python scripts/export_openapi.py
+          rm -f ci_check.db
