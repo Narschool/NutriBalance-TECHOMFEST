@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Calculator,
   Pencil,
   Plus,
@@ -322,13 +323,23 @@ export function CatatBiayaView({
     <div className="space-y-6">
       {/* Desktop Header */}
       <div className="hidden lg:flex items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-[#53625A]">
-            Beranda / Catat Biaya & Anggaran
-          </p>
-          <h1 className="font-display text-[26px] font-bold leading-tight text-[#26372F]">
-            Manajemen Biaya Makan & Riwayat Pengeluaran
-          </h1>
+        <div className="flex items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => onSwitchMode("progres")}
+            aria-label="Kembali ke Belanja & Progres"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div>
+            <p className="text-xs font-medium text-[#53625A]">
+              Belanja &amp; Biaya / Catat Biaya &amp; Anggaran
+            </p>
+            <h1 className="font-display text-[26px] font-bold leading-tight text-[#26372F]">
+              Manajemen Biaya Makan &amp; Riwayat Pengeluaran
+            </h1>
+          </div>
         </div>
         <div className="flex items-center gap-2.5">
           <button
@@ -351,9 +362,19 @@ export function CatatBiayaView({
 
       {/* Mobile Compact Header */}
       <div className="flex lg:hidden items-center justify-between gap-3">
-        <h1 className="font-display text-xl font-bold text-[#26372F]">
-          Catat Biaya
-        </h1>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSwitchMode("progres")}
+            aria-label="Kembali ke Belanja & Progres"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <h1 className="font-display text-xl font-bold text-[#26372F]">
+            Catat Biaya
+          </h1>
+        </div>
         <button
           type="button"
           onClick={() => openCreateModal()}

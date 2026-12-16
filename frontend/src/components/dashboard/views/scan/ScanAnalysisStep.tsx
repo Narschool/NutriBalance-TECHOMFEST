@@ -211,7 +211,7 @@ export function ScanAnalysisStep({
               type="button"
               onClick={onBackToUpload}
               aria-label="Kembali"
-              className="sm:hidden flex h-9 w-9 items-center justify-center rounded-full border border-[#D7E6DC] text-[#26372F] cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -559,7 +559,7 @@ export function ScanAnalysisStep({
               type="button"
               onClick={() => onPhaseChange("results")}
               aria-label="Kembali ke hasil"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D7E6DC] text-[#26372F] cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -866,7 +866,7 @@ export function ScanAnalysisStep({
             type="button"
             onClick={() => onPhaseChange("analysis")}
             aria-label="Kembali ke analisis"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D7E6DC] text-[#26372F] cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>

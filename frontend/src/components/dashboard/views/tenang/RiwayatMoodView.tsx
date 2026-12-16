@@ -89,17 +89,27 @@ export function RiwayatMoodView({
     <div className="flex flex-col gap-6">
       {/* Desktop Header */}
       <div className="hidden lg:flex items-center justify-between gap-4 rounded-3xl bg-white border border-[#D7E6DC] px-6 py-4 shadow-xs">
-        <div className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-1.5 text-xs text-[#53625A]">
-            <button type="button" onClick={onBackToHub} className="hover:underline cursor-pointer">
-              Ruang Tenang
-            </button>
-            <span>/</span>
-            <span className="text-[#26372F]">Riwayat Mood &amp; Mingguan</span>
+        <div className="flex items-center gap-3.5">
+          <button
+            type="button"
+            onClick={onBackToHub}
+            aria-label="Kembali ke Ruang Tenang"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#53625A]">
+              <button type="button" onClick={onBackToHub} className="hover:underline cursor-pointer">
+                Ruang Tenang
+              </button>
+              <span>/</span>
+              <span className="text-[#26372F]">Riwayat Mood &amp; Mingguan</span>
+            </div>
+            <h2 className="font-display text-[22px] font-bold leading-[30px] text-[#26372F]">
+              Riwayat Mood &amp; Ringkasan Mingguan
+            </h2>
           </div>
-          <h2 className="font-display text-[22px] font-bold leading-[30px] text-[#26372F]">
-            Riwayat Mood &amp; Ringkasan Mingguan
-          </h2>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -131,7 +141,7 @@ export function RiwayatMoodView({
             type="button"
             onClick={onBackToHub}
             aria-label="Kembali"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D7E6DC] text-[#26372F]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#B8D4C2] bg-white text-[#26372F] shadow-xs hover:border-[#365B48] hover:bg-[#E5F0E6] hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
