@@ -12,7 +12,12 @@ from app.ai.evaluators.vision_validator import (
     validate_and_parse_vision_json,
 )
 from app.ai.prompts.food_recognition import FOOD_VISION_SYSTEM_PROMPT
-from app.ai.providers.base import AIProviderResponseError
+from app.ai.providers.base import (
+    AIProviderError,
+    AIProviderRateLimitError,
+    AIProviderResponseError,
+    AIProviderTimeoutError,
+)
 from app.ai.providers.http_utils import post_json_with_retry
 from app.ai.schemas.explanation import (
     NutritionInsightInput,
@@ -25,6 +30,76 @@ from app.ai.schemas.vision import RawVisionOutput
 logger = logging.getLogger("nutribalance.ai.gemini")
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-flash-preview",
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
+)
+
+
+def _candidate_models(primary: str) -> list[str]:
+    ordered = [primary.strip() or DEFAULT_GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]
+    seen: set[str] = set()
+    result: list[str] = []
+    for m in ordered:
+        if m and m not in seen:
+            seen.add(m)
+            result.append(m)
+    return result
+
+
+def _post_gemini_with_fallback(
+    *,
+    api_key: str,
+    primary_model: str,
+    payload: dict,
+    timeout_seconds: float,
+) -> tuple[dict, str]:
+    """Call Gemini generateContent with automatic fallback across Gemini flash models on 503/429/404."""
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    last_exc: Exception | None = None
+    candidates = _candidate_models(primary_model)
+    for idx, model in enumerate(candidates):
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent"
+        )
+        try:
+            data = post_json_with_retry(
+                url,
+                headers=headers,
+                payload=payload,
+                timeout_seconds=timeout_seconds,
+                provider_label=f"Gemini({model})",
+            )
+            return data, model
+        except AIProviderResponseError as exc:
+            # Never retry other models if the API key itself is rejected (401/403).
+            msg = str(exc)
+            if "HTTP 401" in msg or "HTTP 403" in msg:
+                raise
+            last_exc = exc
+            if idx + 1 < len(candidates):
+                logger.warning(
+                    "Gemini model %s gagal (%s), beralih ke fallback %s",
+                    model,
+                    msg,
+                    candidates[idx + 1],
+                )
+        except (AIProviderRateLimitError, AIProviderTimeoutError, AIProviderError) as exc:
+            last_exc = exc
+            if idx + 1 < len(candidates):
+                logger.warning(
+                    "Gemini model %s tidak tersedia (%s), beralih ke fallback %s",
+                    model,
+                    exc,
+                    candidates[idx + 1],
+                )
+    if last_exc is not None:
+        raise last_exc
+    raise AIProviderError("AI_PROVIDER_UNAVAILABLE", "Gemini tidak dapat dijangkau.")
 
 
 def _extract_gemini_text(data: dict) -> str:
@@ -58,10 +133,6 @@ class GeminiVisionProvider:
     def recognize_food(self, image_bytes: bytes, mime_type: str) -> RawVisionOutput:
         opt_bytes, opt_mime = self._optimize_image(image_bytes, mime_type)
         b64 = base64.b64encode(opt_bytes).decode("ascii")
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model_version}:generateContent"
-        )
         payload = {
             "systemInstruction": {"parts": [{"text": FOOD_VISION_SYSTEM_PROMPT}]},
             "contents": [
@@ -87,13 +158,13 @@ class GeminiVisionProvider:
                 "maxOutputTokens": 2048,
             },
         }
-        data = post_json_with_retry(
-            url,
-            headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
+        data, used_model = _post_gemini_with_fallback(
+            api_key=self.api_key,
+            primary_model=self.model_version,
             payload=payload,
             timeout_seconds=float(self.timeout_seconds),
-            provider_label="Gemini",
         )
+        self.model_version = used_model
         try:
             text = _extract_gemini_text(data)
             return validate_and_parse_vision_json(text)
@@ -110,10 +181,6 @@ class GeminiExplanationProvider:
         self.timeout_seconds = timeout_seconds
 
     def _call_json(self, system_prompt: str, user_prompt: str) -> dict:
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model_version}:generateContent"
-        )
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -123,13 +190,13 @@ class GeminiExplanationProvider:
                 "maxOutputTokens": 700,
             },
         }
-        data = post_json_with_retry(
-            url,
-            headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
+        data, used_model = _post_gemini_with_fallback(
+            api_key=self.api_key,
+            primary_model=self.model_version,
             payload=payload,
             timeout_seconds=float(self.timeout_seconds),
-            provider_label="Gemini",
         )
+        self.model_version = used_model
         text = _extract_gemini_text(data).strip()
         return json.loads(text)
 
