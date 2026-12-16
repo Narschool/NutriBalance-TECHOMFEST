@@ -94,11 +94,12 @@ export function DashboardShell({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? "page" : undefined}
                   onClick={() => onTabChange(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer active:scale-[0.98] ${
                     isActive
-                      ? "bg-[#365B48] text-white"
-                      : "text-[#53625A] hover:bg-[#E5F0E6]/60 hover:text-[#26372F]"
+                      ? "bg-[#365B48] border-[#264636] text-white shadow-xs"
+                      : "border-transparent text-[#53625A] hover:bg-[#E5F0E6]/70 hover:border-[#365B48]/40 hover:text-[#26372F] active:bg-[#E5F0E6] active:border-[#365B48]"
                   }`}
                 >
                   <Icon className="h-5 w-5 shrink-0" />
@@ -169,7 +170,11 @@ export function DashboardShell({
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Pengaturan dan menu"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D7E6DC] text-[#26372F]"
+            className={`flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] transition-all active:scale-95 ${
+              mobileMenuOpen
+                ? "border-[#365B48] bg-[#E5F0E6] text-[#365B48] shadow-xs"
+                : "border-[#D7E6DC] bg-white text-[#26372F] hover:border-[#365B48] hover:bg-[#E5F0E6]/70 active:border-[#365B48] active:bg-[#E5F0E6]"
+            }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
           </button>
@@ -267,15 +272,20 @@ export function DashboardShell({
                       <button
                         key={item.id}
                         type="button"
+                        aria-current={active ? "page" : undefined}
                         onClick={() => {
                           onTabChange(item.id);
                           setMobileMenuOpen(false);
                         }}
-                        className={`flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold ${
-                          active ? "bg-[#365B48] text-white" : "text-[#53625A]"
+                        className={`flex items-center gap-2.5 rounded-2xl border-[1.5px] px-3.5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] ${
+                          active
+                            ? "bg-[#E5F0E6] border-[#365B48] text-[#1D3B2C] shadow-xs"
+                            : "border-transparent text-[#53625A] hover:bg-[#E5F0E6]/60 hover:border-[#365B48]/40 hover:text-[#26372F] active:bg-[#E5F0E6] active:border-[#365B48]"
                         }`}
                       >
-                        <Icon className="h-4 w-4" />
+                        <Icon
+                          className={`h-4 w-4 ${active ? "text-[#365B48]" : "text-[#53625A]"}`}
+                        />
                         <span>{item.label}</span>
                       </button>
                     );
@@ -307,58 +317,115 @@ export function DashboardShell({
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#D7E6DC] px-4 py-2 flex items-center justify-between">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#D7E6DC] px-3 py-2 flex items-center justify-between gap-1 shadow-[0_-2px_10px_rgba(38,55,47,0.05)]">
         <button
           type="button"
+          aria-current={activeTab === "beranda" ? "page" : undefined}
           onClick={() => onTabChange("beranda")}
-          className={`flex flex-col items-center gap-1 min-w-[52px] ${
-            activeTab === "beranda" ? "text-[#365B48]" : "text-[#53625A]"
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[60px] rounded-2xl border-[1.5px] px-2.5 py-1.5 transition-all active:scale-95 ${
+            activeTab === "beranda"
+              ? "border-[#365B48] bg-[#E5F0E6] text-[#264636] shadow-xs"
+              : "border-transparent bg-transparent text-[#53625A] hover:border-[#365B48]/40 hover:bg-[#E5F0E6]/50 active:border-[#365B48] active:bg-[#E5F0E6] active:text-[#264636]"
           }`}
         >
-          <Home className="h-5 w-5" />
-          <span className="text-[11px] font-medium">Beranda</span>
+          <Home
+            className={`h-5 w-5 ${activeTab === "beranda" ? "text-[#365B48]" : ""}`}
+            strokeWidth={activeTab === "beranda" ? 2.4 : 1.9}
+          />
+          <span
+            className={`text-[11px] leading-tight ${
+              activeTab === "beranda" ? "font-bold text-[#264636]" : "font-medium"
+            }`}
+          >
+            Beranda
+          </span>
         </button>
 
         <button
           type="button"
+          aria-current={activeTab === "scan" ? "page" : undefined}
           onClick={() => onTabChange("scan")}
-          className={`flex flex-col items-center gap-1 min-w-[52px] ${
-            activeTab === "scan" ? "text-[#365B48]" : "text-[#53625A]"
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[60px] rounded-2xl border-[1.5px] px-2.5 py-1.5 transition-all active:scale-95 ${
+            activeTab === "scan"
+              ? "border-[#365B48] bg-[#E5F0E6] text-[#264636] shadow-xs"
+              : "border-transparent bg-transparent text-[#53625A] hover:border-[#365B48]/40 hover:bg-[#E5F0E6]/50 active:border-[#365B48] active:bg-[#E5F0E6] active:text-[#264636]"
           }`}
         >
-          <Camera className="h-5 w-5" />
-          <span className="text-[11px] font-medium">Scan</span>
+          <Camera
+            className={`h-5 w-5 ${activeTab === "scan" ? "text-[#365B48]" : ""}`}
+            strokeWidth={activeTab === "scan" ? 2.4 : 1.9}
+          />
+          <span
+            className={`text-[11px] leading-tight ${
+              activeTab === "scan" ? "font-bold text-[#264636]" : "font-medium"
+            }`}
+          >
+            Scan
+          </span>
         </button>
 
         <button
           type="button"
-          onClick={() => onTabChange("planner")}
           aria-label="Perencana Menu AI"
-          className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-[#365B48] text-white shadow-md"
+          aria-current={activeTab === "planner" ? "page" : undefined}
+          onClick={() => onTabChange("planner")}
+          className={`-mt-6 flex h-13 w-13 items-center justify-center rounded-full border-2 transition-all active:scale-95 ${
+            activeTab === "planner"
+              ? "bg-[#365B48] border-[#264636] text-white ring-4 ring-[#E5F0E6] shadow-lg scale-105"
+              : "bg-[#365B48] border-[#365B48] text-white shadow-md hover:bg-[#2C4B3B] active:ring-4 active:ring-[#E5F0E6]"
+          }`}
         >
-          <Sparkles className="h-6 w-6" />
+          <Sparkles className="h-6 w-6" strokeWidth={activeTab === "planner" ? 2.4 : 2} />
         </button>
 
         <button
           type="button"
+          aria-current={activeTab === "biaya" || activeTab === "progres" ? "page" : undefined}
           onClick={() => onTabChange("biaya")}
-          className={`flex flex-col items-center gap-1 min-w-[52px] ${
-            activeTab === "biaya" || activeTab === "progres" ? "text-[#365B48]" : "text-[#53625A]"
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[60px] rounded-2xl border-[1.5px] px-2.5 py-1.5 transition-all active:scale-95 ${
+            activeTab === "biaya" || activeTab === "progres"
+              ? "border-[#365B48] bg-[#E5F0E6] text-[#264636] shadow-xs"
+              : "border-transparent bg-transparent text-[#53625A] hover:border-[#365B48]/40 hover:bg-[#E5F0E6]/50 active:border-[#365B48] active:bg-[#E5F0E6] active:text-[#264636]"
           }`}
         >
-          <Wallet className="h-5 w-5" />
-          <span className="text-[11px] font-medium">Biaya</span>
+          <Wallet
+            className={`h-5 w-5 ${
+              activeTab === "biaya" || activeTab === "progres" ? "text-[#365B48]" : ""
+            }`}
+            strokeWidth={activeTab === "biaya" || activeTab === "progres" ? 2.4 : 1.9}
+          />
+          <span
+            className={`text-[11px] leading-tight ${
+              activeTab === "biaya" || activeTab === "progres"
+                ? "font-bold text-[#264636]"
+                : "font-medium"
+            }`}
+          >
+            Biaya
+          </span>
         </button>
 
         <button
           type="button"
+          aria-current={activeTab === "jurnal" ? "page" : undefined}
           onClick={() => onTabChange("jurnal")}
-          className={`flex flex-col items-center gap-1 min-w-[52px] ${
-            activeTab === "jurnal" ? "text-[#365B48]" : "text-[#53625A]"
+          className={`flex flex-col items-center justify-center gap-0.5 min-w-[60px] rounded-2xl border-[1.5px] px-2.5 py-1.5 transition-all active:scale-95 ${
+            activeTab === "jurnal"
+              ? "border-[#365B48] bg-[#E5F0E6] text-[#264636] shadow-xs"
+              : "border-transparent bg-transparent text-[#53625A] hover:border-[#365B48]/40 hover:bg-[#E5F0E6]/50 active:border-[#365B48] active:bg-[#E5F0E6] active:text-[#264636]"
           }`}
         >
-          <BookOpen className="h-5 w-5" />
-          <span className="text-[11px] font-medium">Jurnal</span>
+          <BookOpen
+            className={`h-5 w-5 ${activeTab === "jurnal" ? "text-[#365B48]" : ""}`}
+            strokeWidth={activeTab === "jurnal" ? 2.4 : 1.9}
+          />
+          <span
+            className={`text-[11px] leading-tight ${
+              activeTab === "jurnal" ? "font-bold text-[#264636]" : "font-medium"
+            }`}
+          >
+            Jurnal
+          </span>
         </button>
       </nav>
     </div>
