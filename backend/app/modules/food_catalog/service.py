@@ -36,7 +36,7 @@ class FoodCatalogService:
         cat = self.repo.get_category(food.category_id)
         dv = self.repo.get_dataset_version(food.dataset_version_id)
         macros = self.repo.get_nutrient_map_for_food(
-            food.id, ("energy_kcal", "protein_g", "carbs_g", "fat_g")
+            food.id, ("energy_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
         )
         conversions = self.repo.get_serving_conversions(food.id)
         return FoodSummaryOut(
@@ -56,6 +56,7 @@ class FoodCatalogService:
             protein_g_per_100g=macros.get("protein_g"),
             carbs_g_per_100g=macros.get("carbs_g"),
             fat_g_per_100g=macros.get("fat_g"),
+            fiber_g_per_100g=macros.get("fiber_g"),
             serving_units=[
                 ServingUnitConversionOut(
                     serving_unit_id=su.id,
@@ -86,7 +87,7 @@ class FoodCatalogService:
         cats_map = self.repo.get_categories_map({f.category_id for f in foods})
         dvs_map = self.repo.get_dataset_versions_map({f.dataset_version_id for f in foods})
         macros_map = self.repo.get_bulk_nutrients_per_100g(
-            food_ids, ("energy_kcal", "protein_g", "carbs_g", "fat_g")
+            food_ids, ("energy_kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
         )
         convs_map = self.repo.get_bulk_serving_conversions(food_ids)
 
@@ -114,6 +115,7 @@ class FoodCatalogService:
                     protein_g_per_100g=macros.get("protein_g"),
                     carbs_g_per_100g=macros.get("carbs_g"),
                     fat_g_per_100g=macros.get("fat_g"),
+                    fiber_g_per_100g=macros.get("fiber_g"),
                     serving_units=[
                         ServingUnitConversionOut(
                             serving_unit_id=su.id,

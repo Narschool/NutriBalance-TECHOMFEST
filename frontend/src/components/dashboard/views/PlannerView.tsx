@@ -22,6 +22,8 @@ import type {
   MealRecommendationsResponse,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
+  PlannerMealType,
+  PlannerSlotSyncPayload,
   ProfileResponse,
   ShoppingListResponse,
   SimulationResponse,
@@ -33,7 +35,6 @@ interface ComposedMenuItem {
 }
 
 type LibraryFilterKey = "all" | "vegetables" | "protein" | "fruits" | "carbs";
-type PlannerMealType = "breakfast" | "lunch" | "dinner" | "snack";
 
 interface PlannerViewProps {
   profile: ProfileResponse;
@@ -45,6 +46,12 @@ interface PlannerViewProps {
   foods: FoodSummary[];
   categories: FoodCategoryItem[];
   mealPlans: MealPlanResponse[];
+  selectedDate?: string;
+  activeSlot?: PlannerMealType;
+  onSlotChange?: (slot: PlannerMealType) => void;
+  initialBanner?: string | null;
+  onClearInitialBanner?: () => void;
+  onSyncPlannerSlot?: (payload: PlannerSlotSyncPayload) => Promise<MealPlanResponse>;
   onSearchFoods: (query: string, categoryCode?: string) => Promise<void>;
   onSimulateMenu: (
     items: Array<{ food_id: string; portion_grams: number }>
@@ -90,9 +97,36 @@ function formatRupiah(amount: number): string {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
+function buildFallbackFood(it: {
+  food_id: string;
+  food_name_id: string;
+  portion_grams: number;
+  estimated_cost_idr: number | null;
+}): FoodSummary {
+  const per100 =
+    it.estimated_cost_idr != null && it.portion_grams > 0
+      ? Math.round((it.estimated_cost_idr / it.portion_grams) * 100)
+      : 3000;
+  return {
+    id: it.food_id,
+    tkpi_code: "TKPI",
+    name_id: it.food_name_id || "Bahan Menu",
+    name_en: null,
+    category_code: "mixed_dishes",
+    category_name_id: "Menu",
+    dataset_version_code: "TKPI-2020",
+    allergen_tags: [],
+    dietary_tags: [],
+    ingredient_data_complete: true,
+    estimated_price_idr_per_100g: per100,
+    typical_prep_minutes: 10,
+  };
+}
+
 function buildInitialSlotMap(
   mealPlans: MealPlanResponse[],
-  foods: FoodSummary[]
+  foods: FoodSummary[],
+  selectedDate?: string
 ): Record<PlannerMealType, ComposedMenuItem[]> {
   const map: Record<PlannerMealType, ComposedMenuItem[]> = {
     breakfast: [],
@@ -103,38 +137,50 @@ function buildInitialSlotMap(
   const validSlots: PlannerMealType[] = ["breakfast", "lunch", "dinner", "snack"];
   const foodById = new Map(foods.map((f) => [f.id, f]));
 
-  // Hydrate each slot independently from saved meal plans (never duplicate across slots)
-  for (const plan of mealPlans) {
+  const matchingDatePlans = selectedDate
+    ? mealPlans.filter((p) => p.start_date === selectedDate || p.end_date === selectedDate)
+    : [];
+  const sourcePlans = matchingDatePlans.length > 0 ? matchingDatePlans : mealPlans;
+
+  // Hydrate each slot independently from the newest saved plan containing that slot
+  for (const plan of sourcePlans) {
     for (const pm of plan.planned_meals || []) {
       const slot = pm.meal_type as PlannerMealType;
       if (!validSlots.includes(slot) || map[slot].length > 0) continue;
-      const hydrated: ComposedMenuItem[] = [];
+      const seen = new Map<string, ComposedMenuItem>();
       for (const it of pm.items || []) {
-        const matched = foodById.get(it.food_id);
-        if (matched) {
-          hydrated.push({
-            food: matched,
-            portionGrams: Math.max(10, Math.round(it.portion_grams || 100)),
-          });
-        }
+        const matched = foodById.get(it.food_id) || buildFallbackFood(it);
+        seen.set(it.food_id, {
+          food: matched,
+          portionGrams: Math.max(10, Math.round(it.portion_grams || 100)),
+        });
       }
-      if (hydrated.length > 0) {
-        map[slot] = hydrated;
+      if (seen.size > 0) {
+        map[slot] = Array.from(seen.values());
       }
     }
   }
   return map;
 }
 
+function slotSignature(items: ComposedMenuItem[]): string {
+  return items.map((it) => `${it.food.id}:${Math.round(it.portionGrams)}`).join("|");
+}
+
 export function PlannerView({
   profile,
   akg,
   gaps,
-  recommendations,
   mealCombos,
   aiInsight,
   foods,
   mealPlans,
+  selectedDate,
+  activeSlot: controlledSlot,
+  onSlotChange,
+  initialBanner,
+  onClearInitialBanner,
+  onSyncPlannerSlot,
   onSearchFoods,
   onSimulateMenu,
   onSaveComposedPlan,
@@ -142,18 +188,34 @@ export function PlannerView({
   onSurpriseMenu,
   onBackHome,
 }: PlannerViewProps) {
-  const [mealType, setMealType] = useState<PlannerMealType>("breakfast");
+  const [mealType, setMealTypeState] = useState<PlannerMealType>(controlledSlot || "breakfast");
+  const setMealType = (next: PlannerMealType) => {
+    setMealTypeState(next);
+    if (onSlotChange) onSlotChange(next);
+  };
+  useEffect(() => {
+    if (controlledSlot) setMealTypeState(controlledSlot);
+  }, [controlledSlot]);
+
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilterKey>("all");
   const [itemsBySlot, setItemsBySlot] = useState<Record<PlannerMealType, ComposedMenuItem[]>>(() =>
-    buildInitialSlotMap(mealPlans, foods)
+    buildInitialSlotMap(mealPlans, foods, selectedDate)
   );
-  const hydratedFromPlansRef = useRef(false);
+  const lastSyncedSigRef = useRef<Record<PlannerMealType, string>>({
+    breakfast: slotSignature(itemsBySlot.breakfast),
+    lunch: slotSignature(itemsBySlot.lunch),
+    dinner: slotSignature(itemsBySlot.dinner),
+    snack: slotSignature(itemsBySlot.snack),
+  });
+  const dirtySlotsRef = useRef<Set<PlannerMealType>>(new Set());
+  const composerRef = useRef<HTMLDivElement | null>(null);
 
   const composedItems = itemsBySlot[mealType];
   const setComposedItems = (
     updater: ComposedMenuItem[] | ((prev: ComposedMenuItem[]) => ComposedMenuItem[])
   ) => {
+    dirtySlotsRef.current.add(mealType);
     setItemsBySlot((prevMap) => {
       const current = prevMap[mealType];
       const next = typeof updater === "function" ? updater(current) : updater;
@@ -173,30 +235,117 @@ export function PlannerView({
   const [surprising, setSurprising] = useState(false);
   const [aiBanner, setAiBanner] = useState<string | null>(null);
 
-  const [savingPlan, setSavingPlan] = useState(false);
   const [lastSavedPlan, setLastSavedPlan] = useState<MealPlanResponse | null>(
     mealPlans[0] || null
   );
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(initialBanner || null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialBanner) {
+      setSaveSuccessMsg(initialBanner);
+      if (onClearInitialBanner) onClearInitialBanner();
+    }
+  }, [initialBanner, onClearInitialBanner]);
 
   const [shoppingLoading, setShoppingLoading] = useState(false);
   const [shoppingList, setShoppingList] = useState<ShoppingListResponse | null>(null);
   const [checkedShoppingIds, setCheckedShoppingIds] = useState<Record<string, boolean>>({});
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
 
-  // Hydrate empty slots once if saved mealPlans/foods finished loading after mount
+  // Sync non-dirty slots whenever external mealPlans update (e.g. added from Rekomendasi)
   useEffect(() => {
-    if (hydratedFromPlansRef.current || foods.length === 0 || mealPlans.length === 0) return;
-    hydratedFromPlansRef.current = true;
-    const fromPlans = buildInitialSlotMap(mealPlans, foods);
-    setItemsBySlot((prev) => ({
-      breakfast: prev.breakfast.length > 0 ? prev.breakfast : fromPlans.breakfast,
-      lunch: prev.lunch.length > 0 ? prev.lunch : fromPlans.lunch,
-      dinner: prev.dinner.length > 0 ? prev.dinner : fromPlans.dinner,
-      snack: prev.snack.length > 0 ? prev.snack : fromPlans.snack,
-    }));
-  }, [foods, mealPlans]);
+    if (mealPlans.length === 0) return;
+    setLastSavedPlan(mealPlans[0]);
+    const fromPlans = buildInitialSlotMap(mealPlans, foods, selectedDate);
+    setItemsBySlot((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const slot of ["breakfast", "lunch", "dinner", "snack"] as PlannerMealType[]) {
+        if (dirtySlotsRef.current.has(slot)) continue;
+        const incomingSig = slotSignature(fromPlans[slot]);
+        const currentSig = slotSignature(prev[slot]);
+        if (incomingSig !== lastSyncedSigRef.current[slot] && incomingSig !== currentSig) {
+          next[slot] = fromPlans[slot];
+          lastSyncedSigRef.current[slot] = incomingSig;
+          changed = true;
+        } else if (incomingSig === currentSig) {
+          // Upgrade fallback food objects with full catalog nutrition when foods list loads
+          lastSyncedSigRef.current[slot] = incomingSig;
+          if (fromPlans[slot].some((it, i) => it.food !== prev[slot][i]?.food)) {
+            next[slot] = fromPlans[slot];
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [foods, mealPlans, selectedDate]);
+
+  // Auto-save dirty slot changes directly to the user's daily meal plan
+  const allSlotsSig = useMemo(
+    () =>
+      `${slotSignature(itemsBySlot.breakfast)}##${slotSignature(itemsBySlot.lunch)}##${slotSignature(itemsBySlot.dinner)}##${slotSignature(itemsBySlot.snack)}`,
+    [itemsBySlot]
+  );
+
+  const onSyncRef = useRef(onSyncPlannerSlot);
+  onSyncRef.current = onSyncPlannerSlot;
+  const onSaveRef = useRef(onSaveComposedPlan);
+  onSaveRef.current = onSaveComposedPlan;
+  const portionBudgetRef = useRef(portionBudget);
+  portionBudgetRef.current = portionBudget;
+
+  useEffect(() => {
+    const dirty = Array.from(dirtySlotsRef.current);
+    if (dirty.length === 0) return;
+
+    const timer = window.setTimeout(async () => {
+      setAutoSaveStatus("saving");
+      setErrorMsg(null);
+      try {
+        for (const slot of dirty) {
+          const slotItems = itemsBySlot[slot];
+          const sig = slotSignature(slotItems);
+          if (sig === lastSyncedSigRef.current[slot]) {
+            dirtySlotsRef.current.delete(slot);
+            continue;
+          }
+          const payloadItems = slotItems.map((it) => ({
+            food_id: it.food.id,
+            portion_grams: it.portionGrams,
+          }));
+          let saved: MealPlanResponse;
+          if (onSyncRef.current) {
+            saved = await onSyncRef.current({
+              meal_type: slot,
+              daily_budget: portionBudgetRef.current * 2,
+              items: payloadItems,
+              mode: "replace",
+            });
+          } else {
+            saved = await onSaveRef.current({
+              title: `Rencana Menu ${selectedDate || ""}`.trim(),
+              meal_type: slot,
+              daily_budget: portionBudgetRef.current * 2,
+              items: payloadItems,
+            });
+          }
+          setLastSavedPlan(saved);
+          lastSyncedSigRef.current[slot] = sig;
+          dirtySlotsRef.current.delete(slot);
+        }
+        setAutoSaveStatus("saved");
+      } catch {
+        setAutoSaveStatus("idle");
+        setErrorMsg("Perubahan belum tersimpan. Coba lagi sebentar.");
+      }
+    }, 550);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allSlotsSig]);
 
   const onSimulateMenuRef = useRef(onSimulateMenu);
   onSimulateMenuRef.current = onSimulateMenu;
@@ -267,18 +416,24 @@ export function PlannerView({
     let kcal = 0;
     let protein = 0;
     let carbs = 0;
+    let fat = 0;
+    let fiber = 0;
     let cost = 0;
     for (const item of composedItems) {
       const ratio = item.portionGrams / 100;
       kcal += (item.food.energy_kcal_per_100g ?? 0) * ratio;
       protein += (item.food.protein_g_per_100g ?? 0) * ratio;
       carbs += (item.food.carbs_g_per_100g ?? 0) * ratio;
+      fat += (item.food.fat_g_per_100g ?? 0) * ratio;
+      fiber += (item.food.fiber_g_per_100g ?? 0) * ratio;
       cost += (item.food.estimated_price_idr_per_100g ?? 3000) * ratio;
     }
     return {
       kcal: Math.round(kcal),
       protein: Number(protein.toFixed(1)),
       carbs: Number(carbs.toFixed(1)),
+      fat: Number(fat.toFixed(1)),
+      fiber: Number(fiber.toFixed(1)),
       cost: Math.round(cost),
     };
   }, [composedItems]);
@@ -300,6 +455,11 @@ export function PlannerView({
     1,
     Math.round((akg.targets_json.energy_kcal ?? 2350) * activeSlot.akgShare)
   );
+  const displayCarbs = Number((nutrientLookup.carbs_g?.added ?? localSummary.carbs).toFixed(1));
+  const targetCarbs = Math.max(
+    1,
+    Math.round((akg.targets_json.carbs_g ?? 340) * activeSlot.akgShare)
+  );
   const displayProtein = Number(
     (nutrientLookup.protein_g?.added ?? localSummary.protein).toFixed(1)
   );
@@ -307,21 +467,17 @@ export function PlannerView({
     1,
     Math.round((akg.targets_json.protein_g ?? 65) * activeSlot.akgShare)
   );
-  const displayCarbs = Number((nutrientLookup.carbs_g?.added ?? localSummary.carbs).toFixed(1));
-  const targetCarbs = Math.max(
+  const displayFat = Number((nutrientLookup.fat_g?.added ?? localSummary.fat).toFixed(1));
+  const targetFat = Math.max(
     1,
-    Math.round((akg.targets_json.carbs_g ?? 340) * activeSlot.akgShare)
+    Math.round((akg.targets_json.fat_g ?? 65) * activeSlot.akgShare)
   );
-  const displayIron = Number((nutrientLookup.iron_mg?.added ?? 0).toFixed(1));
-  const targetIron = Math.max(
+  const displayFiber = Number((nutrientLookup.fiber_g?.added ?? localSummary.fiber).toFixed(1));
+  const targetFiber = Math.max(
     1,
-    Number(((akg.targets_json.iron_mg ?? 9) * activeSlot.akgShare).toFixed(1))
+    Number(((akg.targets_json.fiber_g ?? 32) * activeSlot.akgShare).toFixed(1))
   );
   const displayVitC = Math.round(nutrientLookup.vitamin_c_mg?.added ?? 0);
-  const targetVitC = Math.max(
-    1,
-    Math.round((akg.targets_json.vitamin_c_mg ?? 90) * activeSlot.akgShare)
-  );
 
   const hasVitCSource = useMemo(
     () =>
@@ -473,37 +629,28 @@ export function PlannerView({
   }
 
   async function persistCurrentComposedPlan(): Promise<MealPlanResponse> {
-    const planTitle = `Menu ${activeSlot.titleLabel}: ${composedTitle}`.slice(0, 120);
-    const saved = await onSaveComposedPlan({
-      title: planTitle,
-      meal_type: mealType,
-      daily_budget: portionBudget * 2,
-      items: composedItems.map((it) => ({
-        food_id: it.food.id,
-        portion_grams: it.portionGrams,
-      })),
-    });
+    const payloadItems = composedItems.map((it) => ({
+      food_id: it.food.id,
+      portion_grams: it.portionGrams,
+    }));
+    const saved = onSyncPlannerSlot
+      ? await onSyncPlannerSlot({
+          meal_type: mealType,
+          daily_budget: portionBudget * 2,
+          items: payloadItems,
+          mode: "replace",
+        })
+      : await onSaveComposedPlan({
+          title: `Rencana Menu ${selectedDate || ""}`.trim(),
+          meal_type: mealType,
+          daily_budget: portionBudget * 2,
+          items: payloadItems,
+        });
+    lastSyncedSigRef.current[mealType] = slotSignature(composedItems);
+    dirtySlotsRef.current.delete(mealType);
     setLastSavedPlan(saved);
+    setAutoSaveStatus("saved");
     return saved;
-  }
-
-  async function handleSavePlanClick() {
-    if (composedItems.length === 0) {
-      setErrorMsg("Tambahkan minimal 1 bahan ke komposisi menu terlebih dahulu.");
-      return;
-    }
-    setSavingPlan(true);
-    setErrorMsg(null);
-    try {
-      await persistCurrentComposedPlan();
-      setSaveSuccessMsg(
-        "Rencana makan tersimpan ke database! Tidak dihitung sebagai asupan sampai kamu makan."
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan rencana menu.");
-    } finally {
-      setSavingPlan(false);
-    }
   }
 
   async function handleOpenShoppingList() {
@@ -538,14 +685,6 @@ export function PlannerView({
       barColor: "#365B48",
     },
     {
-      code: "protein_g",
-      label: "Protein",
-      value: displayProtein,
-      target: targetProtein,
-      unit: "g",
-      barColor: "#789B82",
-    },
-    {
       code: "carbs_g",
       label: "Karbohidrat",
       value: displayCarbs,
@@ -554,20 +693,28 @@ export function PlannerView({
       barColor: "#789B82",
     },
     {
-      code: "iron_mg",
-      label: "Zat Besi (Fe)",
-      value: displayIron,
-      target: targetIron,
-      unit: "mg",
+      code: "protein_g",
+      label: "Protein",
+      value: displayProtein,
+      target: targetProtein,
+      unit: "g",
+      barColor: "#365B48",
+    },
+    {
+      code: "fat_g",
+      label: "Lemak",
+      value: displayFat,
+      target: targetFat,
+      unit: "g",
       barColor: "#7E5700",
     },
     {
-      code: "vitamin_c_mg",
-      label: "Vitamin C",
-      value: displayVitC,
-      target: targetVitC,
-      unit: "mg",
-      barColor: "#7E5700",
+      code: "fiber_g",
+      label: "Serat",
+      value: displayFiber,
+      target: targetFiber,
+      unit: "g",
+      barColor: "#4F7D63",
     },
   ];
 
@@ -651,14 +798,19 @@ export function PlannerView({
       )}
 
       {saveSuccessMsg && (
-        <div className="rounded-2xl bg-[#E5F0E6] border border-[#365B48]/30 px-4 py-3 text-xs font-semibold text-[#26372F] flex items-center justify-between gap-2 flex-wrap">
+        <div className="rounded-2xl bg-[#E5F0E6] px-4 py-3 text-xs font-semibold text-[#26372F] flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-[#365B48]" />
+            <Check className="h-4 w-4 text-[#365B48] shrink-0" />
             {saveSuccessMsg}
           </span>
-          <span className="text-[11px] font-medium text-[#53625A]">
-            {recommendations.items.length} rekomendasi aktif
-          </span>
+          <button
+            type="button"
+            onClick={() => setSaveSuccessMsg(null)}
+            aria-label="Tutup notifikasi"
+            className="text-[#53625A] hover:text-[#26372F] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
@@ -770,7 +922,7 @@ export function PlannerView({
         </section>
 
         {/* Column 2 (Center): Komposisi Menu + Mobile Hero + Synergy Card */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
+        <div ref={composerRef} className="lg:col-span-4 flex flex-col gap-4">
           {/* Mobile Hero Dish Summary Card */}
           <section className="lg:hidden rounded-3xl bg-white border border-[#D7E6DC] p-4 shadow-xs flex flex-col gap-2.5">
             <div className="flex items-start justify-between gap-2">
@@ -804,7 +956,11 @@ export function PlannerView({
                   Komposisi Menu {activeSlot.titleLabel}
                 </h3>
                 <p className="text-xs text-[#53625A]">
-                  Tiap waktu makan tersusun terpisah • Sesuaikan porsi dalam gram
+                  {autoSaveStatus === "saving"
+                    ? "Menyimpan perubahan..."
+                    : autoSaveStatus === "saved"
+                      ? "Tersimpan otomatis di rencana hari ini"
+                      : "Perubahan otomatis masuk ke rencana menu"}
                 </p>
               </div>
               <span className="rounded-full bg-[#E5F0E6] px-3 py-1 text-xs font-semibold text-[#26372F] shrink-0">
@@ -1104,25 +1260,20 @@ export function PlannerView({
           <div className="flex flex-col gap-2.5 pt-1">
             <button
               type="button"
-              disabled={savingPlan}
-              onClick={() => void handleSavePlanClick()}
-              className="w-full rounded-full bg-[#365B48] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
-            >
-              {savingPlan
-                ? "Menyimpan Rencana..."
-                : `Simpan Menu ${activeSlot.titleLabel} ke Rencana`}
-            </button>
-            <button
-              type="button"
               disabled={shoppingLoading}
               onClick={() => void handleOpenShoppingList()}
-              className="w-full rounded-full border border-[#D7E6DC] bg-white py-3 text-xs font-semibold text-[#26372F] hover:bg-[#F8FAF7] disabled:opacity-60 cursor-pointer inline-flex items-center justify-center gap-1.5"
+              className="w-full rounded-full bg-[#365B48] py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#2C4B3B] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer inline-flex items-center justify-center gap-1.5"
             >
-              <ShoppingBag className="h-3.5 w-3.5 text-[#365B48]" />
+              <ShoppingBag className="h-4 w-4" />
               <span>
                 {shoppingLoading ? "Menyiapkan Daftar..." : "Lihat Daftar Belanja Otomatis"}
               </span>
             </button>
+            <p className="text-center text-[11px] text-[#53625A]">
+              {autoSaveStatus === "saving"
+                ? "Menyimpan ke rencana menu..."
+                : "Setiap bahan yang ditambah otomatis masuk ke Perencana Menu."}
+            </p>
           </div>
 
           {/* AI Recommendation Chips */}
@@ -1171,54 +1322,128 @@ export function PlannerView({
         </aside>
       </div>
 
-      {/* Saved Meal Plans History */}
-      {mealPlans.length > 0 && (
-        <section className="rounded-3xl bg-white border border-[#D7E6DC] p-5 shadow-xs flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h3 className="font-display text-base font-semibold text-[#26372F]">
-                Rencana Menu Tersimpan ({mealPlans.length})
-              </h3>
-              <p className="text-xs text-[#53625A]">
-                Terpisah dari Jurnal Makanan agar grafik asupan harianmu hanya menghitung makanan
-                yang sudah dikonfirmasi.
-              </p>
-            </div>
+      {/* Ringkasan Rencana Menu Hari Ini (All 4 Slots at a Glance) */}
+      <section className="rounded-3xl bg-white border border-[#D7E6DC] p-5 sm:p-6 shadow-xs flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h3 className="font-display text-base sm:text-lg font-semibold text-[#26372F]">
+              Ringkasan Rencana Menu Hari Ini
+            </h3>
+            <p className="text-xs text-[#53625A]">
+              Semua menu yang kamu susun atau tambahkan dari Rekomendasi langsung tampil di sini.
+            </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {mealPlans.slice(0, 6).map((plan) => (
+          {(() => {
+            const totalItems = Object.values(itemsBySlot).reduce((s, arr) => s + arr.length, 0);
+            const totalCost = Object.values(itemsBySlot)
+              .flat()
+              .reduce(
+                (s, it) =>
+                  s + ((it.food.estimated_price_idr_per_100g ?? 3000) * it.portionGrams) / 100,
+                0
+              );
+            const totalKcal = Object.values(itemsBySlot)
+              .flat()
+              .reduce(
+                (s, it) => s + ((it.food.energy_kcal_per_100g ?? 0) * it.portionGrams) / 100,
+                0
+              );
+            if (totalItems === 0) return null;
+            return (
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-[#E5F0E6] px-3 py-1 text-[#264636]">
+                  {Math.round(totalKcal).toLocaleString("id-ID")} kkal
+                </span>
+                <span className="rounded-full bg-[#F8FAF7] border border-[#D7E6DC] px-3 py-1 text-[#26372F]">
+                  {formatRupiah(totalCost)}
+                </span>
+              </div>
+            );
+          })()}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {MEAL_SLOTS.map((slot) => {
+            const slotItems = itemsBySlot[slot.value];
+            const isSelected = mealType === slot.value;
+            const slotCost = slotItems.reduce(
+              (s, it) =>
+                s + ((it.food.estimated_price_idr_per_100g ?? 3000) * it.portionGrams) / 100,
+              0
+            );
+            const slotKcal = slotItems.reduce(
+              (s, it) => s + ((it.food.energy_kcal_per_100g ?? 0) * it.portionGrams) / 100,
+              0
+            );
+            return (
               <div
-                key={plan.id}
-                className="rounded-2xl border border-[#D7E6DC] bg-[#F8FAF7] p-3.5 flex flex-col justify-between gap-2"
+                key={slot.value}
+                className={`rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors ${
+                  isSelected
+                    ? "bg-[#E5F0E6]/65 border border-[#8BB59A]"
+                    : "bg-[#F8FAF7] border border-[#D7E6DC]"
+                }`}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#26372F]">{plan.title}</p>
-                    <span className="rounded-full bg-[#E5F0E6] px-2 py-0.5 text-[10px] font-semibold text-[#365B48] shrink-0">
-                      {formatRupiah(plan.total_estimated_cost_idr)}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-[#26372F]">
+                      Menu {slot.titleLabel}
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#365B48]">
+                      {slotItems.length} bahan
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#53625A] mt-1">
-                    {plan.planned_meals.flatMap((pm) => pm.items).length} bahan • Belum dihitung ke
-                    AKG harian
-                  </p>
+
+                  {slotItems.length === 0 ? (
+                    <p className="text-xs text-[#53625A]/80 py-1">Belum ada menu dipilih.</p>
+                  ) : (
+                    <ul className="flex flex-col gap-1">
+                      {slotItems.slice(0, 4).map((it) => (
+                        <li
+                          key={it.food.id}
+                          className="flex items-center justify-between gap-2 text-xs text-[#26372F]"
+                        >
+                          <span className="truncate">{it.food.name_id}</span>
+                          <span className="text-[11px] text-[#53625A] shrink-0">
+                            {it.portionGrams}g
+                          </span>
+                        </li>
+                      ))}
+                      {slotItems.length > 4 && (
+                        <li className="text-[11px] font-medium text-[#365B48]">
+                          +{slotItems.length - 4} bahan lainnya
+                        </li>
+                      )}
+                    </ul>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const list = await onCreateShoppingList(plan.id);
-                    setShoppingList(list);
-                    setCheckedShoppingIds({});
-                  }}
-                  className="self-start rounded-full border border-[#D7E6DC] bg-white px-3 py-1 text-[11px] font-semibold text-[#26372F] hover:bg-[#E5F0E6] cursor-pointer"
-                >
-                  Buat Daftar Belanja
-                </button>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#D7E6DC]/80">
+                  <span className="text-[11px] font-semibold text-[#53625A]">
+                    {slotItems.length > 0
+                      ? `${Math.round(slotKcal)} kkal • ${formatRupiah(slotCost)}`
+                      : "Siap diisi"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMealType(slot.value);
+                      composerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
+                      isSelected
+                        ? "bg-[#365B48] text-white"
+                        : "bg-white border border-[#D7E6DC] text-[#26372F] hover:bg-[#E5F0E6] hover:border-transparent"
+                    }`}
+                  >
+                    {isSelected ? "Sedang Diatur" : slotItems.length > 0 ? "Ubah" : "Isi Menu"}
+                  </button>
+                </div>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+            );
+          })}
+        </div>
+      </section>
 
       {/* Mobile Drawer: Pustaka Bahan Pangan */}
       {mobileLibraryOpen && (

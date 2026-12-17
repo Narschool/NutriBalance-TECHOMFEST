@@ -43,6 +43,8 @@ import type {
   NotificationPreferences,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
+  PlannerMealType,
+  PlannerSlotSyncPayload,
   ProfileResponse,
   ShoppingListResponse,
   SimulationResponse,
@@ -87,6 +89,8 @@ function createEmptyDailyNutrition(summaryDate: string): DailyNutritionDetail {
 export function DashboardApp() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DashboardTab>("beranda");
+  const [activePlannerSlot, setActivePlannerSlot] = useState<PlannerMealType>("breakfast");
+  const [plannerBanner, setPlannerBanner] = useState<string | null>(null);
   const [profilSubView, setProfilSubView] = useState<"hub" | "rekomendasi">("hub");
   const [tenangSubView, setTenangSubView] = useState<"hub" | "checkin" | "support" | "history">(
     "hub"
@@ -855,6 +859,7 @@ export function DashboardApp() {
     let addedProtein = 0;
     let addedCarbs = 0;
     let addedFat = 0;
+    let addedFiber = 0;
     let hasIron = false;
     let hasVitC = false;
     for (const item of items) {
@@ -867,6 +872,7 @@ export function DashboardApp() {
       addedProtein += (f.protein_g_per_100g ?? 0) * ratio;
       addedCarbs += (f.carbs_g_per_100g ?? 0) * ratio;
       addedFat += (f.fat_g_per_100g ?? 0) * ratio;
+      addedFiber += (f.fiber_g_per_100g ?? (f.category_code === "vegetables" || f.category_code === "fruits" ? 2.5 : 0.8)) * ratio;
       const lower = f.name_id.toLowerCase();
       if (lower.includes("bayam") || lower.includes("tempe")) hasIron = true;
       if (lower.includes("jeruk") || lower.includes("jambu")) hasVitC = true;
@@ -918,6 +924,15 @@ export function DashboardApp() {
           projected_percent_of_target: 60,
         },
         {
+          nutrient_code: "fiber_g",
+          unit: "g",
+          previous_intake: daily.summary.totals.fiber_g ?? 0,
+          added_amount: Number(addedFiber.toFixed(1)),
+          projected_intake: Number(((daily.summary.totals.fiber_g ?? 0) + addedFiber).toFixed(1)),
+          daily_target: akg.targets_json.fiber_g ?? 32,
+          projected_percent_of_target: 55,
+        },
+        {
           nutrient_code: "iron_mg",
           unit: "mg",
           previous_intake: prevIron,
@@ -943,69 +958,161 @@ export function DashboardApp() {
     };
   }
 
+  const handleSyncPlannerSlot = useCallback(
+    async (payload: PlannerSlotSyncPayload): Promise<MealPlanResponse> => {
+      const today = selectedDateRef.current || getLocalIsoDate();
+      const syncMode = payload.mode ?? "replace";
+
+      setActivePlannerSlot(payload.meal_type);
+      if (payload.openPlanner && payload.bannerMessage) {
+        setPlannerBanner(payload.bannerMessage);
+      }
+
+      if (mode === "backend") {
+        const updated = await backendApi.syncMealPlanSlot({
+          plan_date: today,
+          meal_type: payload.meal_type,
+          title: payload.title,
+          daily_budget: payload.daily_budget,
+          items: payload.items,
+          mode: syncMode,
+        });
+        setMealPlans((prev) => [updated, ...prev.filter((p) => p.id !== updated.id)]);
+        if (payload.openPlanner) setActiveTab("planner");
+        return updated;
+      }
+
+      const toMappedItem = (it: { food_id: string; portion_grams: number }, idx: number) => {
+        const f =
+          foods.find((x) => x.id === it.food_id) ||
+          DEMO_FOODS.find((x) => x.id === it.food_id);
+        const est = Math.round(((f?.estimated_price_idr_per_100g ?? 3000) * it.portion_grams) / 100);
+        return {
+          id: `pmi-${Date.now()}-${idx}-${it.food_id.slice(0, 6)}`,
+          food_id: it.food_id,
+          food_name_id: f?.name_id || "Bahan Menu",
+          portion_grams: it.portion_grams,
+          estimated_cost_idr: est,
+        };
+      };
+
+      let resultPlan: MealPlanResponse | null = null;
+      setMealPlans((prev) => {
+        const existingIdx = prev.findIndex((p) => p.start_date === today && p.end_date === today);
+        const base: MealPlanResponse =
+          existingIdx >= 0
+            ? {
+                ...prev[existingIdx],
+                planned_meals: prev[existingIdx].planned_meals.map((pm) => ({
+                  ...pm,
+                  items: [...pm.items],
+                })),
+              }
+            : {
+                id: `plan-${today}`,
+                title: payload.title || `Rencana Menu ${today}`,
+                start_date: today,
+                end_date: today,
+                target_daily_budget:
+                  payload.daily_budget ?? profile.active_budget?.daily_budget ?? 25000,
+                currency: "IDR",
+                status: "active",
+                planned_meals: [],
+                total_estimated_cost_idr: 0,
+                counts_toward_consumed_intake: false,
+                created_at: new Date().toISOString(),
+              };
+
+        if (payload.daily_budget !== undefined) {
+          base.target_daily_budget = payload.daily_budget;
+        }
+
+        const otherSlots = base.planned_meals.filter((pm) => pm.meal_type !== payload.meal_type);
+        const currentSlot = base.planned_meals.find((pm) => pm.meal_type === payload.meal_type);
+        let nextItems = currentSlot ? [...currentSlot.items] : [];
+
+        if (syncMode === "remove") {
+          const removeIds = new Set(payload.items.map((i) => i.food_id));
+          nextItems = nextItems.filter((i) => !removeIds.has(i.food_id));
+        } else if (syncMode === "replace") {
+          const dedup = new Map<string, { food_id: string; portion_grams: number }>();
+          for (const it of payload.items) dedup.set(it.food_id, it);
+          nextItems = Array.from(dedup.values()).map((it, idx) => toMappedItem(it, idx));
+        } else {
+          for (let idx = 0; idx < payload.items.length; idx++) {
+            const it = payload.items[idx];
+            const mapped = toMappedItem(it, idx);
+            const pos = nextItems.findIndex((x) => x.food_id === it.food_id);
+            if (pos >= 0) {
+              nextItems[pos] = {
+                ...nextItems[pos],
+                portion_grams: mapped.portion_grams,
+                estimated_cost_idr: mapped.estimated_cost_idr,
+              };
+            } else {
+              nextItems.push(mapped);
+            }
+          }
+        }
+
+        if (nextItems.length > 0) {
+          const slotCost = nextItems.reduce((s, i) => s + (i.estimated_cost_idr || 0), 0);
+          base.planned_meals = [
+            ...otherSlots,
+            {
+              id: currentSlot?.id || `pm-${today}-${payload.meal_type}`,
+              plan_date: today,
+              meal_type: payload.meal_type,
+              estimated_cost_idr: slotCost,
+              items: nextItems,
+            },
+          ];
+        } else {
+          base.planned_meals = otherSlots;
+        }
+
+        base.total_estimated_cost_idr = base.planned_meals.reduce(
+          (sum, pm) => sum + (pm.estimated_cost_idr || 0),
+          0
+        );
+        resultPlan = base;
+        const rest = prev.filter((_, i) => i !== existingIdx);
+        return [base, ...rest];
+      });
+
+      if (payload.openPlanner) setActiveTab("planner");
+      return (
+        resultPlan || {
+          id: `plan-${today}`,
+          title: payload.title || `Rencana Menu ${today}`,
+          start_date: today,
+          end_date: today,
+          target_daily_budget: payload.daily_budget ?? 25000,
+          currency: "IDR",
+          status: "active",
+          planned_meals: [],
+          total_estimated_cost_idr: 0,
+          counts_toward_consumed_intake: false,
+          created_at: new Date().toISOString(),
+        }
+      );
+    },
+    [foods, mode, profile.active_budget?.daily_budget]
+  );
+
   async function handleSaveComposedPlan(payload: {
     title: string;
     meal_type: "breakfast" | "lunch" | "dinner" | "snack";
     daily_budget: number;
     items: Array<{ food_id: string; portion_grams: number }>;
   }): Promise<MealPlanResponse> {
-    const today = selectedDate || new Date().toISOString().slice(0, 10);
-    if (mode === "backend") {
-      let plan = await backendApi.createMealPlan({
-        title: payload.title,
-        start_date: today,
-        end_date: today,
-        target_daily_budget: payload.daily_budget,
-      });
-      for (const item of payload.items) {
-        plan = await backendApi.addPlannedItem(plan.id, {
-          plan_date: today,
-          meal_type: payload.meal_type,
-          food_id: item.food_id,
-          portion_grams: item.portion_grams,
-        });
-      }
-      setMealPlans(await backendApi.listMealPlans());
-      return plan;
-    }
-
-    const mappedItems = payload.items.map((it, idx) => {
-      const f =
-        foods.find((x) => x.id === it.food_id) ||
-        DEMO_FOODS.find((x) => x.id === it.food_id);
-      const est = Math.round(((f?.estimated_price_idr_per_100g ?? 3000) * it.portion_grams) / 100);
-      return {
-        id: `pmi-${Date.now()}-${idx}`,
-        food_id: it.food_id,
-        food_name_id: f?.name_id || "Bahan Menu",
-        portion_grams: it.portion_grams,
-        estimated_cost_idr: est,
-      };
-    });
-    const totalCost = mappedItems.reduce((sum, i) => sum + (i.estimated_cost_idr || 0), 0);
-    const createdPlan: MealPlanResponse = {
-      id: `plan-${Date.now()}`,
+    return handleSyncPlannerSlot({
+      meal_type: payload.meal_type,
       title: payload.title,
-      start_date: today,
-      end_date: today,
-      target_daily_budget: payload.daily_budget,
-      currency: "IDR",
-      status: "active",
-      planned_meals: [
-        {
-          id: `pm-${Date.now()}`,
-          plan_date: today,
-          meal_type: payload.meal_type,
-          estimated_cost_idr: totalCost,
-          items: mappedItems,
-        },
-      ],
-      total_estimated_cost_idr: totalCost,
-      counts_toward_consumed_intake: false,
-      created_at: new Date().toISOString(),
-    };
-    setMealPlans((prev) => [createdPlan, ...prev]);
-    return createdPlan;
+      daily_budget: payload.daily_budget,
+      items: payload.items,
+      mode: "append",
+    });
   }
 
   async function handleSurpriseMenu() {
@@ -1634,6 +1741,9 @@ export function DashboardApp() {
               mealCombos={mealCombos}
               aiInsight={aiInsight}
               weekly={weekly}
+              mealPlans={mealPlans}
+              activePlannerSlot={activePlannerSlot}
+              onSyncPlannerSlot={handleSyncPlannerSlot}
               onRefreshData={() => loadBackendDashboard(selectedDateRef.current)}
               onSearchFoods={(q, cat) => handleSearchFoods(q, cat)}
               onCreateCustomFood={handleCreateCustomFood}
@@ -1675,6 +1785,9 @@ export function DashboardApp() {
               onDislikeAlternative={handleDislikeAndGetAlternatives}
               onSaveComposedPlan={handleSaveComposedPlan}
               onAddShoppingItem={handleAddShoppingItem}
+              mealPlans={mealPlans}
+              activePlannerSlot={activePlannerSlot}
+              onSyncPlannerSlot={handleSyncPlannerSlot}
               onFallbackManual={() => setActiveTab("jurnal")}
               onGoToProfilGizi={() => setActiveTab("profil")}
               onNavigate={setActiveTab}
@@ -1708,6 +1821,12 @@ export function DashboardApp() {
               foods={foods}
               categories={categories}
               mealPlans={mealPlans}
+              selectedDate={selectedDate}
+              activeSlot={activePlannerSlot}
+              onSlotChange={setActivePlannerSlot}
+              initialBanner={plannerBanner}
+              onClearInitialBanner={() => setPlannerBanner(null)}
+              onSyncPlannerSlot={handleSyncPlannerSlot}
               onSearchFoods={(q, cat) => handleSearchFoods(q, cat)}
               onSimulateMenu={handleSimulateMenu}
               onSaveComposedPlan={handleSaveComposedPlan}

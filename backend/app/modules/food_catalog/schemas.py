@@ -50,6 +50,7 @@ class FoodSummaryOut(BaseModel):
     protein_g_per_100g: float | None = None
     carbs_g_per_100g: float | None = None
     fat_g_per_100g: float | None = None
+    fiber_g_per_100g: float | None = None
     serving_units: list[ServingUnitConversionOut] = Field(default_factory=list)
 
 

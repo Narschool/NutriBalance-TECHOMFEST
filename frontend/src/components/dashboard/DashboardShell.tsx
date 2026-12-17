@@ -240,7 +240,8 @@ export function DashboardShell({
                   <>
                     <p className="text-xs font-semibold text-[#26372F]">Pusat Gizi Harian</p>
                     <p className="text-xs leading-[18px] text-[#53625A]">
-                      Makanan yang direncanakan tidak dihitung sampai kamu mengonfirmasi konsumsinya.
+                      Susun rencana makanmu di sini, lalu catat di Jurnal Makanan saat sudah
+                      dikonsumsi.
                     </p>
                   </>
                 ) : (

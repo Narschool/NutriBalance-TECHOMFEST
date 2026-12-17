@@ -512,6 +512,96 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(b_list["items"], [])
         self.assertEqual(b_list["unread_count"], 0)
 
+    def test_meal_plan_daily_slot_sync_and_fiber_summary(self) -> None:
+        auth = self._register_and_auth("slotsync@kampus.ac.id")
+        headers = auth["headers"]
+        today = date.today().isoformat()
+
+        foods = self.client.get("/api/v1/foods/search?limit=5", headers=headers).json()["items"]
+        self.assertGreaterEqual(len(foods), 3)
+        self.assertIn("fiber_g_per_100g", foods[0])
+        f1, f2, f3 = foods[0]["id"], foods[1]["id"], foods[2]["id"]
+
+        # Append f1 to breakfast
+        r1 = self.client.put(
+            "/api/v1/meal-plans/slots",
+            headers=headers,
+            json={
+                "plan_date": today,
+                "meal_type": "breakfast",
+                "mode": "append",
+                "items": [{"food_id": f1, "portion_grams": 150}],
+            },
+        )
+        self.assertEqual(r1.status_code, 200, r1.text)
+        plan_id = r1.json()["id"]
+
+        # Append f2 to breakfast and f3 to lunch on the same single-day plan
+        r2 = self.client.put(
+            "/api/v1/meal-plans/slots",
+            headers=headers,
+            json={
+                "plan_date": today,
+                "meal_type": "breakfast",
+                "mode": "append",
+                "items": [{"food_id": f2, "portion_grams": 100}],
+            },
+        )
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r2.json()["id"], plan_id)
+
+        r3 = self.client.put(
+            "/api/v1/meal-plans/slots",
+            headers=headers,
+            json={
+                "plan_date": today,
+                "meal_type": "lunch",
+                "mode": "append",
+                "items": [{"food_id": f3, "portion_grams": 120}],
+            },
+        )
+        self.assertEqual(r3.status_code, 200)
+        self.assertEqual(r3.json()["id"], plan_id)
+
+        # Only 1 plan created for today (no duplicates)
+        plans = self.client.get("/api/v1/meal-plans", headers=headers).json()
+        self.assertEqual(len(plans), 1)
+        slots = {pm["meal_type"]: pm["items"] for pm in plans[0]["planned_meals"]}
+        self.assertEqual([i["food_id"] for i in slots["breakfast"]], [f1, f2])
+        self.assertEqual([i["food_id"] for i in slots["lunch"]], [f3])
+
+        # Remove f1 from breakfast; lunch untouched
+        r4 = self.client.put(
+            "/api/v1/meal-plans/slots",
+            headers=headers,
+            json={
+                "plan_date": today,
+                "meal_type": "breakfast",
+                "mode": "remove",
+                "items": [{"food_id": f1, "portion_grams": 150}],
+            },
+        )
+        self.assertEqual(r4.status_code, 200)
+        slots4 = {pm["meal_type"]: pm["items"] for pm in r4.json()["planned_meals"]}
+        self.assertEqual([i["food_id"] for i in slots4["breakfast"]], [f2])
+        self.assertEqual([i["food_id"] for i in slots4["lunch"]], [f3])
+
+        # Replace breakfast with empty -> removes breakfast slot cleanly, keeps lunch
+        r5 = self.client.put(
+            "/api/v1/meal-plans/slots",
+            headers=headers,
+            json={
+                "plan_date": today,
+                "meal_type": "breakfast",
+                "mode": "replace",
+                "items": [],
+            },
+        )
+        self.assertEqual(r5.status_code, 200)
+        slots5 = {pm["meal_type"]: pm["items"] for pm in r5.json()["planned_meals"]}
+        self.assertNotIn("breakfast", slots5)
+        self.assertEqual([i["food_id"] for i in slots5["lunch"]], [f3])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,10 +3,12 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BadRequestError, NotFoundError
+from app.database.base import utcnow
+from app.modules.food_catalog.models import Food
 from app.modules.food_catalog.repository import FoodCatalogRepository
 from app.modules.meal_planner.models import (
     MealPlan,
@@ -21,6 +23,7 @@ from app.modules.meal_planner.schemas import (
     PlannedItemCreateRequest,
     PlannedMealItemOut,
     PlannedMealOut,
+    PlannedSlotSyncRequest,
     ShoppingItemAddRequest,
     ShoppingItemUpdateRequest,
     ShoppingListCreateRequest,
@@ -39,17 +42,41 @@ class MealPlannerService:
             self.db.scalars(
                 select(PlannedMeal)
                 .where(PlannedMeal.meal_plan_id == plan.id, PlannedMeal.user_id == plan.user_id)
-                .order_by(PlannedMeal.plan_date.asc())
+                .order_by(PlannedMeal.plan_date.asc(), PlannedMeal.created_at.asc())
             ).all()
         )
+        pm_ids = [pm.id for pm in planned_meals]
+        all_items = (
+            list(
+                self.db.scalars(
+                    select(PlannedMealItem)
+                    .where(PlannedMealItem.planned_meal_id.in_(pm_ids))
+                    .order_by(PlannedMealItem.created_at.asc())
+                ).all()
+            )
+            if pm_ids
+            else []
+        )
+        food_ids = {it.food_id for it in all_items}
+        foods_by_id = (
+            {
+                f.id: f
+                for f in self.db.scalars(select(Food).where(Food.id.in_(food_ids))).all()
+            }
+            if food_ids
+            else {}
+        )
+        items_by_pm: dict[uuid.UUID, list[PlannedMealItem]] = defaultdict(list)
+        for it in all_items:
+            items_by_pm[it.planned_meal_id].append(it)
+
         pm_outs: list[PlannedMealOut] = []
         total_cost = 0.0
         for pm in planned_meals:
-            items = list(self.db.scalars(select(PlannedMealItem).where(PlannedMealItem.planned_meal_id == pm.id)).all())
             item_outs: list[PlannedMealItemOut] = []
             pm_cost = 0.0
-            for item in items:
-                food = self.catalog.get_food_by_id(item.food_id)
+            for item in items_by_pm.get(pm.id, []):
+                food = foods_by_id.get(item.food_id)
                 if item.estimated_cost_idr:
                     pm_cost += item.estimated_cost_idr
                 item_outs.append(
@@ -103,7 +130,11 @@ class MealPlannerService:
             self.db.scalars(
                 select(MealPlan)
                 .where(MealPlan.user_id == user_id)
-                .order_by(MealPlan.start_date.desc())
+                .order_by(
+                    MealPlan.start_date.desc(),
+                    MealPlan.updated_at.desc(),
+                    MealPlan.created_at.desc(),
+                )
                 .limit(limit)
                 .offset(offset)
             ).all()
@@ -155,6 +186,161 @@ class MealPlannerService:
                 estimated_cost_idr=est_cost,
             )
         )
+        self.db.commit()
+        return self._build_plan_response(plan)
+
+    def sync_daily_slot(
+        self, user_id: uuid.UUID, payload: PlannedSlotSyncRequest
+    ) -> MealPlanResponse:
+        now = utcnow()
+        plan = self.db.scalar(
+            select(MealPlan)
+            .where(
+                MealPlan.user_id == user_id,
+                MealPlan.start_date == payload.plan_date,
+                MealPlan.end_date == payload.plan_date,
+            )
+            .order_by(MealPlan.updated_at.desc(), MealPlan.created_at.desc())
+            .limit(1)
+        )
+        if plan is None:
+            plan = MealPlan(
+                user_id=user_id,
+                title=payload.title or f"Rencana Menu {payload.plan_date.isoformat()}",
+                start_date=payload.plan_date,
+                end_date=payload.plan_date,
+                target_daily_budget=payload.daily_budget,
+                currency="IDR",
+            )
+            self.db.add(plan)
+            self.db.flush()
+        else:
+            if payload.daily_budget is not None:
+                plan.target_daily_budget = payload.daily_budget
+            plan.updated_at = now
+
+        pm = self.db.scalar(
+            select(PlannedMeal)
+            .where(
+                PlannedMeal.meal_plan_id == plan.id,
+                PlannedMeal.user_id == user_id,
+                PlannedMeal.plan_date == payload.plan_date,
+                PlannedMeal.meal_type == payload.meal_type,
+            )
+            .limit(1)
+        )
+
+        # Deduplicate incoming items by food_id preserving order
+        deduped_map: dict[uuid.UUID, float] = {}
+        for item in payload.items:
+            deduped_map[item.food_id] = item.portion_grams
+
+        if payload.mode == "remove":
+            if pm is not None and deduped_map:
+                self.db.execute(
+                    delete(PlannedMealItem).where(
+                        PlannedMealItem.planned_meal_id == pm.id,
+                        PlannedMealItem.food_id.in_(list(deduped_map.keys())),
+                    )
+                )
+                remaining = self.db.scalar(
+                    select(PlannedMealItem.id)
+                    .where(PlannedMealItem.planned_meal_id == pm.id)
+                    .limit(1)
+                )
+                if remaining is None:
+                    self.db.delete(pm)
+            self.db.commit()
+            return self._build_plan_response(plan)
+
+        foods_by_id: dict[uuid.UUID, Food] = {}
+        if deduped_map:
+            foods_by_id = {
+                f.id: f
+                for f in self.db.scalars(
+                    select(Food).where(Food.id.in_(list(deduped_map.keys())))
+                ).all()
+            }
+            missing = [fid for fid in deduped_map if fid not in foods_by_id]
+            if missing:
+                raise NotFoundError("Food not found in catalog.")
+
+        if payload.mode == "replace":
+            if not deduped_map:
+                if pm is not None:
+                    self.db.execute(
+                        delete(PlannedMealItem).where(PlannedMealItem.planned_meal_id == pm.id)
+                    )
+                    self.db.delete(pm)
+                self.db.commit()
+                return self._build_plan_response(plan)
+            if pm is None:
+                pm = PlannedMeal(
+                    meal_plan_id=plan.id,
+                    user_id=user_id,
+                    plan_date=payload.plan_date,
+                    meal_type=payload.meal_type,
+                )
+                self.db.add(pm)
+                self.db.flush()
+            else:
+                self.db.execute(
+                    delete(PlannedMealItem).where(PlannedMealItem.planned_meal_id == pm.id)
+                )
+            for food_id, grams in deduped_map.items():
+                food = foods_by_id[food_id]
+                est_cost = (
+                    round((grams / 100.0) * food.estimated_price_idr_per_100g, 0)
+                    if food.estimated_price_idr_per_100g is not None
+                    else None
+                )
+                self.db.add(
+                    PlannedMealItem(
+                        planned_meal_id=pm.id,
+                        food_id=food.id,
+                        portion_grams=grams,
+                        estimated_cost_idr=est_cost,
+                    )
+                )
+        else:
+            # append (upsert per food_id without duplicating)
+            if deduped_map:
+                if pm is None:
+                    pm = PlannedMeal(
+                        meal_plan_id=plan.id,
+                        user_id=user_id,
+                        plan_date=payload.plan_date,
+                        meal_type=payload.meal_type,
+                    )
+                    self.db.add(pm)
+                    self.db.flush()
+                existing_rows = {
+                    row.food_id: row
+                    for row in self.db.scalars(
+                        select(PlannedMealItem).where(PlannedMealItem.planned_meal_id == pm.id)
+                    ).all()
+                }
+                for food_id, grams in deduped_map.items():
+                    food = foods_by_id[food_id]
+                    est_cost = (
+                        round((grams / 100.0) * food.estimated_price_idr_per_100g, 0)
+                        if food.estimated_price_idr_per_100g is not None
+                        else None
+                    )
+                    if food_id in existing_rows:
+                        existing_rows[food_id].portion_grams = grams
+                        existing_rows[food_id].estimated_cost_idr = est_cost
+                        existing_rows[food_id].updated_at = now
+                    else:
+                        self.db.add(
+                            PlannedMealItem(
+                                planned_meal_id=pm.id,
+                                food_id=food.id,
+                                portion_grams=grams,
+                                estimated_cost_idr=est_cost,
+                            )
+                        )
+
         self.db.commit()
         return self._build_plan_response(plan)
 

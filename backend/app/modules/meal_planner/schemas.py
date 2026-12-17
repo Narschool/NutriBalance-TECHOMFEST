@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -28,6 +29,20 @@ class PlannedItemCreateRequest(StrictModel):
     food_id: uuid.UUID
     portion_grams: float = Field(gt=0, le=5000)
     notes: str | None = Field(default=None, max_length=255)
+
+
+class PlannedSlotItemInput(StrictModel):
+    food_id: uuid.UUID
+    portion_grams: float = Field(default=100.0, gt=0, le=5000)
+
+
+class PlannedSlotSyncRequest(StrictModel):
+    plan_date: date
+    meal_type: Literal["breakfast", "lunch", "dinner", "snack"]
+    title: str | None = Field(default=None, min_length=2, max_length=160)
+    daily_budget: float | None = Field(default=None, ge=0, le=10_000_000)
+    items: list[PlannedSlotItemInput] = Field(default_factory=list, max_length=100)
+    mode: Literal["replace", "append", "remove"] = "replace"
 
 
 class PlannedMealItemOut(BaseModel):

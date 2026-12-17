@@ -407,6 +407,18 @@ export const backendApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  syncMealPlanSlot: (payload: {
+    plan_date: string;
+    meal_type: "breakfast" | "lunch" | "dinner" | "snack";
+    title?: string;
+    daily_budget?: number;
+    items: Array<{ food_id: string; portion_grams: number }>;
+    mode?: "replace" | "append" | "remove";
+  }) =>
+    requestJson<MealPlanResponse>("/api/backend/meal-plans/slots", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   createShoppingList: (payload: { title: string; meal_plan_id?: string }) =>
     requestJson<ShoppingListResponse>("/api/backend/shopping-lists", {
       method: "POST",

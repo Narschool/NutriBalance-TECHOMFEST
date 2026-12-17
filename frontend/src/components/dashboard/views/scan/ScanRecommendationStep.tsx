@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -27,6 +28,8 @@ import type {
   MealRecommendationsResponse,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
+  PlannerMealType,
+  PlannerSlotSyncPayload,
   ProfileResponse,
   RecommendedFoodOut,
   SimulationResponse,
@@ -77,6 +80,20 @@ interface ScanRecommendationStepProps {
   onAddFood?: () => void;
   latestMealEnergy?: number | null;
   latestMealFoodNames?: string[];
+  mealPlans?: MealPlanResponse[];
+  activePlannerSlot?: PlannerMealType;
+  onSyncPlannerSlot?: (payload: PlannerSlotSyncPayload) => Promise<MealPlanResponse>;
+}
+
+const PLANNER_SLOT_OPTIONS: Array<{ value: PlannerMealType; label: string }> = [
+  { value: "breakfast", label: "Pagi" },
+  { value: "lunch", label: "Siang" },
+  { value: "dinner", label: "Malam" },
+  { value: "snack", label: "Camilan" },
+];
+
+function getSlotLabel(slot: PlannerMealType): string {
+  return PLANNER_SLOT_OPTIONS.find((s) => s.value === slot)?.label || "Siang";
 }
 
 const NUTRIENT_META: Record<
@@ -198,7 +215,12 @@ export function ScanRecommendationStep({
   onAddFood,
   latestMealEnergy,
   latestMealFoodNames,
+  mealPlans = [],
+  activePlannerSlot,
+  onSyncPlannerSlot,
 }: ScanRecommendationStepProps) {
+  const [targetSlot, setTargetSlot] = useState<PlannerMealType>(activePlannerSlot || "lunch");
+  const [optimisticSlotDelta, setOptimisticSlotDelta] = useState<Record<string, boolean>>({});
   const [activeSection, setActiveSection] = useState<"foods" | "combos">("foods");
   const [showAllNutrients, setShowAllNutrients] = useState(false);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
@@ -404,19 +426,81 @@ export function ScanRecommendationStep({
     ? visibleRecommendations
     : visibleRecommendations.slice(0, 6);
 
+  // Sync selected planner slot from parent when opened
+  useEffect(() => {
+    if (activePlannerSlot) setTargetSlot(activePlannerSlot);
+  }, [activePlannerSlot]);
+
+  // Clear optimistic overlay once mealPlans updates or targetSlot changes
+  useEffect(() => {
+    setOptimisticSlotDelta({});
+  }, [mealPlans, targetSlot]);
+
+  // Real items currently stored in Perencana Menu for the chosen slot
+  const plannedItemsInSlot = useMemo(() => {
+    const today = daily.summary.summary_date || new Date().toISOString().slice(0, 10);
+    const matching = mealPlans.filter((p) => p.start_date === today || p.end_date === today);
+    const source = matching.length > 0 ? matching : mealPlans;
+    for (const plan of source) {
+      const pm = (plan.planned_meals || []).find((m) => m.meal_type === targetSlot);
+      if (pm && pm.items.length > 0) {
+        return pm.items;
+      }
+    }
+    return [];
+  }, [mealPlans, daily.summary.summary_date, targetSlot]);
+
+  const plannedIdsInSlot = useMemo(() => {
+    const ids = new Set(plannedItemsInSlot.map((it) => it.food_id));
+    for (const [fid, included] of Object.entries(optimisticSlotDelta)) {
+      if (included) ids.add(fid);
+      else ids.delete(fid);
+    }
+    return ids;
+  }, [plannedItemsInSlot, optimisticSlotDelta]);
+
+  const slotLabel = getSlotLabel(targetSlot);
+
   const toggleSimulateFood = async (item: {
     food_id: string;
     name: string;
     portion_grams: number;
     cost: number | null;
   }) => {
+    const currentlyPlanned = plannedIdsInSlot.has(item.food_id) || Boolean(simulatedMap[item.food_id]);
+    const nextIncluded = !currentlyPlanned;
+
     const nextMap = { ...simulatedMap };
-    if (nextMap[item.food_id]) {
+    if (!nextIncluded) {
       delete nextMap[item.food_id];
     } else {
       nextMap[item.food_id] = item;
     }
     setSimulatedMap(nextMap);
+
+    if (onSyncPlannerSlot) {
+      setOptimisticSlotDelta((prev) => ({ ...prev, [item.food_id]: nextIncluded }));
+      try {
+        await onSyncPlannerSlot({
+          meal_type: targetSlot,
+          daily_budget: profile.active_budget?.daily_budget || 25000,
+          items: [{ food_id: item.food_id, portion_grams: item.portion_grams }],
+          mode: nextIncluded ? "append" : "remove",
+        });
+        setToastMessage(
+          nextIncluded
+            ? `${item.name} ditambahkan ke Menu ${slotLabel} di Perencana Menu.`
+            : `${item.name} dihapus dari Menu ${slotLabel}.`
+        );
+      } catch {
+        setOptimisticSlotDelta((prev) => {
+          const copy = { ...prev };
+          delete copy[item.food_id];
+          return copy;
+        });
+        setToastMessage("Gagal memperbarui Perencana Menu. Coba lagi.");
+      }
+    }
 
     const payload = Object.values(nextMap).map((x) => ({
       food_id: x.food_id,
@@ -532,15 +616,28 @@ export function ScanRecommendationStep({
 
     setActionBusy("plan");
     try {
-      await onSaveComposedPlan({
-        title: combo?.title || "Rencana Pelengkap Nutrisi Hari Ini",
-        meal_type: "dinner",
-        daily_budget: profile.active_budget?.daily_budget || 25000,
-        items: finalItems,
-      });
-      setToastMessage(
-        "Disimpan ke Perencana Menu! (Tidak dihitung sebagai asupan sampai kamu konfirmasi.)"
-      );
+      const banner = combo
+        ? `${combo.title} ditambahkan ke Menu ${slotLabel}.`
+        : `${finalItems.length} bahan ditambahkan ke Menu ${slotLabel}.`;
+      if (onSyncPlannerSlot) {
+        await onSyncPlannerSlot({
+          meal_type: targetSlot,
+          title: combo?.title || `Rencana Menu ${slotLabel}`,
+          daily_budget: profile.active_budget?.daily_budget || 25000,
+          items: finalItems,
+          mode: "append",
+          openPlanner: true,
+          bannerMessage: banner,
+        });
+      } else {
+        await onSaveComposedPlan({
+          title: combo?.title || `Rencana Menu ${slotLabel}`,
+          meal_type: targetSlot,
+          daily_budget: profile.active_budget?.daily_budget || 25000,
+          items: finalItems,
+        });
+        onNavigate("planner");
+      }
     } finally {
       setActionBusy(null);
     }
@@ -662,15 +759,29 @@ export function ScanRecommendationStep({
       </header>
 
       {toastMessage && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#D7E6DC] bg-[#E5F0E6] px-4 py-3 text-xs font-medium text-[#26372F]">
-          <span>{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-[#53625A] hover:text-[#26372F] cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#E5F0E6] px-4 py-3 text-xs font-medium text-[#26372F]">
+          <span className="flex items-center gap-1.5">
+            <Check className="h-4 w-4 text-[#365B48] shrink-0" />
+            {toastMessage}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate("planner")}
+              className="inline-flex items-center gap-1 rounded-full bg-[#365B48] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#2C4B3B] active:scale-95 transition cursor-pointer"
+            >
+              <span>Lihat Perencana Menu</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              aria-label="Tutup pesan"
+              className="text-[#53625A] hover:text-[#26372F] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -876,8 +987,32 @@ export function ScanRecommendationStep({
           </button>
         </div>
 
-        {activeSection === "foods" && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-[#53625A] mr-1">
+            Masukkan ke Menu:
+          </span>
+          {PLANNER_SLOT_OPTIONS.map((opt) => {
+            const active = targetSlot === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setTargetSlot(opt.value)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all active:scale-95 cursor-pointer ${
+                  active
+                    ? "bg-[#365B48] text-white shadow-xs"
+                    : "bg-white border border-[#D7E6DC] text-[#26372F] hover:bg-[#E5F0E6] hover:border-transparent"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {activeSection === "foods" && (
+        <div className="flex flex-wrap items-center gap-2">
             <select
               value={focusFilter}
               onChange={(e) => void applyFilters({ focus: e.target.value })}
@@ -926,9 +1061,8 @@ export function ScanRecommendationStep({
                 Reset
               </button>
             )}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Expandable Extra Filters (Hidden by default to reduce clutter) */}
       {activeSection === "foods" && showMoreFilters && (
@@ -1031,7 +1165,7 @@ export function ScanRecommendationStep({
                         (foodMeta.energy_kcal_per_100g * item.suggested_grams) / 100
                       )
                     : null;
-                  const isSim = Boolean(simulatedMap[item.food_id]);
+                  const isSim = plannedIdsInSlot.has(item.food_id);
                   const isSwapping = swappingFoodId === item.food_id;
                   const contribKeys = Object.keys(item.target_contributions)
                     .filter((k) => k !== "sodium_mg")
@@ -1110,7 +1244,7 @@ export function ScanRecommendationStep({
                                 : "bg-[#E5F0E6] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white"
                             }`}
                           >
-                            {isSim ? "Terpilih ✓" : "+ Simulasikan"}
+                            {isSim ? `Di Menu ${slotLabel} ✓` : "+ Tambah ke Rencana"}
                           </button>
 
                           <button
@@ -1211,7 +1345,9 @@ export function ScanRecommendationStep({
                       }
                       className="self-start rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
                     >
-                      Tambahkan ke Rencana Makan
+                      {actionBusy === "plan"
+                        ? "Menambahkan..."
+                        : `Tambahkan ke Menu ${slotLabel}`}
                     </button>
                   </div>
                 );
@@ -1257,7 +1393,7 @@ export function ScanRecommendationStep({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {synergyPairCards.map((pair) => {
                 const food = pair.food!;
-                const isSelected = Boolean(simulatedMap[food.id]);
+                const isSelected = plannedIdsInSlot.has(food.id);
                 return (
                   <div
                     key={pair.key}
@@ -1285,7 +1421,7 @@ export function ScanRecommendationStep({
                           : "bg-[#E5F0E6] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white"
                       }`}
                     >
-                      {isSelected ? "Dipilih ✓" : "Coba"}
+                      {isSelected ? "Di Rencana ✓" : "+ Rencana"}
                     </button>
                   </div>
                 );
@@ -1306,10 +1442,19 @@ export function ScanRecommendationStep({
         {simulatedCount === 0 ? (
           <>
             <p className="text-xs text-[#53625A]">
-              Ketuk <strong className="text-[#26372F]">+ Simulasikan</strong> pada makanan di atas
-              untuk melihat proyeksi gizimu, atau lanjutkan langkah berikut.
+              Ketuk <strong className="text-[#26372F]">+ Tambah ke Rencana</strong> pada makanan di
+              atas agar langsung masuk ke{" "}
+              <strong className="text-[#26372F]">Perencana Menu ({slotLabel})</strong>.
             </p>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate("planner")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <span>Buka Perencana Menu</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
               {onGoToConfirm && scan && (
                 <button
                   type="button"
@@ -1403,10 +1548,11 @@ export function ScanRecommendationStep({
               <button
                 type="button"
                 disabled={actionBusy === "plan"}
-                onClick={() => void handleSaveSimulatedToPlan()}
-                className="rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
+                onClick={() => onNavigate("planner")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#365B48] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2B4A3A] active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
               >
-                {actionBusy === "plan" ? "Menyimpan..." : "Tambahkan ke Rencana Makan"}
+                <span>Buka Perencana Menu ({slotLabel})</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
@@ -1532,15 +1678,35 @@ export function ScanRecommendationStep({
                     }}
                     className="rounded-full bg-[#365B48] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2B4A3A] cursor-pointer"
                   >
-                    {simulatedMap[detailFood.food_id]
-                      ? "Hapus dari Simulasi"
-                      : "+ Tambahkan ke Simulasi"}
+                    {plannedIdsInSlot.has(detailFood.food_id)
+                      ? `Hapus dari Menu ${slotLabel}`
+                      : `+ Tambah ke Menu ${slotLabel}`}
                   </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
+
+      {/* Floating Shortcut Bar to Perencana Menu when items are in the chosen slot */}
+      {plannedIdsInSlot.size > 0 && !detailFood && (
+        <div className="fixed bottom-[78px] lg:bottom-6 inset-x-3 lg:inset-x-auto lg:right-8 z-30 flex items-center justify-between gap-3 rounded-full bg-[#26372F] px-4 py-2.5 text-white shadow-[0_12px_32px_rgba(38,55,47,0.28)]">
+          <span className="flex items-center gap-2 text-xs font-semibold pl-1">
+            <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#365B48] px-1.5 text-[11px] font-bold">
+              {plannedIdsInSlot.size}
+            </span>
+            <span>bahan di Menu {slotLabel}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate("planner")}
+            className="inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] px-4 py-1.5 text-xs font-bold text-[#1D3B2C] hover:bg-white active:scale-95 transition cursor-pointer"
+          >
+            <span>Buka Perencana Menu</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

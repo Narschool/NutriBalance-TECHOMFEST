@@ -116,6 +116,7 @@ export interface FoodSummary {
   protein_g_per_100g?: number | null;
   carbs_g_per_100g?: number | null;
   fat_g_per_100g?: number | null;
+  fiber_g_per_100g?: number | null;
   serving_units?: ServingUnitConversion[];
 }
 
@@ -516,4 +517,16 @@ export interface NotificationListResponse {
 export interface NotificationReadAllResponse {
   updated_count: number;
   unread_count: number;
+}
+
+export type PlannerMealType = "breakfast" | "lunch" | "dinner" | "snack";
+
+export interface PlannerSlotSyncPayload {
+  meal_type: PlannerMealType;
+  items: Array<{ food_id: string; portion_grams: number }>;
+  mode?: "replace" | "append" | "remove";
+  title?: string;
+  daily_budget?: number;
+  openPlanner?: boolean;
+  bannerMessage?: string | null;
 }

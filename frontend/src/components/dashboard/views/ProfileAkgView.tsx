@@ -17,6 +17,8 @@ import type {
   MealResponse,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
+  PlannerMealType,
+  PlannerSlotSyncPayload,
   ProfileResponse,
   SimulationResponse,
   WeeklyProgressResponse,
@@ -41,6 +43,9 @@ interface ProfileAkgViewProps {
   mealCombos: MealRecommendationsResponse;
   aiInsight: NutritionAiInsightResponse;
   weekly: WeeklyProgressResponse;
+  mealPlans?: MealPlanResponse[];
+  activePlannerSlot?: PlannerMealType;
+  onSyncPlannerSlot?: (payload: PlannerSlotSyncPayload) => Promise<MealPlanResponse>;
   onRefreshData?: () => Promise<void>;
   onSearchFoods: (query: string, categoryCode?: string) => Promise<void>;
   onCreateCustomFood: (payload: CustomFoodCreatePayload) => Promise<FoodSummary>;
@@ -128,6 +133,9 @@ export function ProfileAkgView({
   mealCombos,
   aiInsight,
   weekly,
+  mealPlans,
+  activePlannerSlot,
+  onSyncPlannerSlot,
   onRefreshData,
   onSearchFoods,
   onCreateCustomFood,
@@ -263,6 +271,9 @@ export function ProfileAkgView({
         mealCombos={mealCombos}
         aiInsight={aiInsight}
         foods={foods}
+        mealPlans={mealPlans}
+        activePlannerSlot={activePlannerSlot}
+        onSyncPlannerSlot={onSyncPlannerSlot}
         onFilterRecommendations={onFilterRecommendations}
         onRefreshAiInsight={onRefreshAiInsight}
         onSimulateItems={onSimulateItems}

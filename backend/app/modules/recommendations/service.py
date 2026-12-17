@@ -390,12 +390,12 @@ class RecommendationService:
                     combined[k] = round(combined.get(k, 0.0) + v, 3)
             combos.append(
                 MealCombinationOut(
-                    title="Iron + Vitamin C Synergy Pairing",
+                    title="Kombinasi Sinergi Zat Besi + Vitamin C",
                     foods=selected,
                     total_estimated_cost_idr=round(total_cost, 0),
                     synergy_explanation=(
-                        f"Pairing {iron_food.name_id} with {vitc_food.name_id} provides Vitamin C "
-                        "alongside non-heme iron to support absorption."
+                        f"Memadukan {iron_food.name_id} dengan {vitc_food.name_id} membantu "
+                        "penyerapan zat besi nabati lebih optimal berkat Vitamin C."
                     ),
                     combined_contributions=combined,
                 )
@@ -411,12 +411,12 @@ class RecommendationService:
                     combined[k] = round(combined.get(k, 0.0) + v, 3)
             combos.append(
                 MealCombinationOut(
-                    title="Balanced Nutrient-Gap Top Combination",
+                    title="Kombinasi Seimbang Pelengkap Nutrisi",
                     foods=top_pair,
                     total_estimated_cost_idr=round(total_cost, 0),
                     synergy_explanation=(
-                        "Selected deterministically to maximize top nutrient gap coverage "
-                        "within your constraints."
+                        "Dipilih untuk membantu melengkapi kebutuhan nutrisi prioritas harianmu "
+                        "sesuai anggaran."
                     ),
                     combined_contributions=combined,
                 )

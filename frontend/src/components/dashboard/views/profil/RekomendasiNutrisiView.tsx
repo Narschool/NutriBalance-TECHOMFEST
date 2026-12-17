@@ -14,6 +14,8 @@ import type {
   MealResponse,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
+  PlannerMealType,
+  PlannerSlotSyncPayload,
   ProfileResponse,
   SimulationResponse,
 } from "@/lib/types";
@@ -28,6 +30,9 @@ interface RekomendasiNutrisiViewProps {
   mealCombos: MealRecommendationsResponse;
   aiInsight: NutritionAiInsightResponse;
   foods: FoodSummary[];
+  mealPlans?: MealPlanResponse[];
+  activePlannerSlot?: PlannerMealType;
+  onSyncPlannerSlot?: (payload: PlannerSlotSyncPayload) => Promise<MealPlanResponse>;
   onFilterRecommendations: (opts?: {
     focusNutrient?: string;
     maxCostIdr?: number;
@@ -70,6 +75,9 @@ export function RekomendasiNutrisiView({
   mealCombos,
   aiInsight,
   foods,
+  mealPlans,
+  activePlannerSlot,
+  onSyncPlannerSlot,
   onFilterRecommendations,
   onRefreshAiInsight,
   onSimulateItems,
@@ -117,6 +125,9 @@ export function RekomendasiNutrisiView({
       onDislikeAlternative={onDislikeAlternative}
       onSaveComposedPlan={onSaveComposedPlan}
       onAddShoppingItem={onAddShoppingItem}
+      mealPlans={mealPlans}
+      activePlannerSlot={activePlannerSlot}
+      onSyncPlannerSlot={onSyncPlannerSlot}
       onBackToAnalysis={onBack}
       onNavigate={onNavigate}
       breadcrumbParents={[{ label: "Profil Gizi", onClick: onBack }]}

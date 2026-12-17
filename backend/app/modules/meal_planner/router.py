@@ -11,6 +11,7 @@ from app.modules.meal_planner.schemas import (
     MealPlanCreateRequest,
     MealPlanResponse,
     PlannedItemCreateRequest,
+    PlannedSlotSyncRequest,
     ShoppingItemAddRequest,
     ShoppingItemUpdateRequest,
     ShoppingListCreateRequest,
@@ -40,6 +41,15 @@ def list_meal_plans(
     db: Session = Depends(get_db),
 ) -> list[MealPlanResponse]:
     return MealPlannerService(db).list_plans(current_user.id, limit, offset)
+
+
+@router.put("/slots", response_model=MealPlanResponse)
+def sync_daily_meal_plan_slot(
+    payload: PlannedSlotSyncRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MealPlanResponse:
+    return MealPlannerService(db).sync_daily_slot(current_user.id, payload)
 
 
 @router.post("/{plan_id}/items", response_model=MealPlanResponse, status_code=201)

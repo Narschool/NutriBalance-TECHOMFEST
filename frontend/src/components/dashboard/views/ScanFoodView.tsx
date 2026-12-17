@@ -27,6 +27,8 @@ import type {
   MealResponse,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
+  PlannerMealType,
+  PlannerSlotSyncPayload,
   ProfileResponse,
   SimulationResponse,
 } from "@/lib/types";
@@ -51,6 +53,9 @@ interface ScanFoodViewProps {
   recommendations: FoodRecommendationsResponse;
   mealCombos: MealRecommendationsResponse;
   aiInsight: NutritionAiInsightResponse;
+  mealPlans?: MealPlanResponse[];
+  activePlannerSlot?: PlannerMealType;
+  onSyncPlannerSlot?: (payload: PlannerSlotSyncPayload) => Promise<MealPlanResponse>;
   onUploadScan: (file: File, mealType: string) => Promise<FoodScanResponse>;
   onPollScan: (scanId: string) => Promise<FoodScanResponse>;
   onPatchItem: (
@@ -126,6 +131,9 @@ export function ScanFoodView({
   recommendations,
   mealCombos,
   aiInsight,
+  mealPlans,
+  activePlannerSlot,
+  onSyncPlannerSlot,
   onUploadScan,
   onPollScan,
   onPatchItem,
@@ -321,6 +329,9 @@ export function ScanFoodView({
         onDislikeAlternative={onDislikeAlternative}
         onSaveComposedPlan={onSaveComposedPlan}
         onAddShoppingItem={onAddShoppingItem}
+        mealPlans={mealPlans}
+        activePlannerSlot={activePlannerSlot}
+        onSyncPlannerSlot={onSyncPlannerSlot}
         onBackToAnalysis={() => setStage(scan ? "analysis" : "upload")}
         onGoToConfirm={scan ? () => setStage("confirm") : undefined}
         onNavigate={onNavigate}
