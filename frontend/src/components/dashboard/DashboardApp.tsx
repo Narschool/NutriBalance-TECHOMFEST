@@ -90,6 +90,7 @@ export function DashboardApp() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DashboardTab>("beranda");
   const [activePlannerSlot, setActivePlannerSlot] = useState<PlannerMealType>("breakfast");
+  const [plannerDate, setPlannerDate] = useState<string>(getLocalIsoDate);
   const [plannerBanner, setPlannerBanner] = useState<string | null>(null);
   const [profilSubView, setProfilSubView] = useState<"hub" | "rekomendasi">("hub");
   const [tenangSubView, setTenangSubView] = useState<"hub" | "checkin" | "support" | "history">(
@@ -960,17 +961,19 @@ export function DashboardApp() {
 
   const handleSyncPlannerSlot = useCallback(
     async (payload: PlannerSlotSyncPayload): Promise<MealPlanResponse> => {
-      const today = selectedDateRef.current || getLocalIsoDate();
+      const planDate = payload.plan_date || selectedDateRef.current || getLocalIsoDate();
       const syncMode = payload.mode ?? "replace";
 
-      setActivePlannerSlot(payload.meal_type);
+      if (payload.openPlanner || !payload.plan_date) {
+        setActivePlannerSlot(payload.meal_type);
+      }
       if (payload.openPlanner && payload.bannerMessage) {
         setPlannerBanner(payload.bannerMessage);
       }
 
       if (mode === "backend") {
         const updated = await backendApi.syncMealPlanSlot({
-          plan_date: today,
+          plan_date: planDate,
           meal_type: payload.meal_type,
           title: payload.title,
           daily_budget: payload.daily_budget,
@@ -978,7 +981,10 @@ export function DashboardApp() {
           mode: syncMode,
         });
         setMealPlans((prev) => [updated, ...prev.filter((p) => p.id !== updated.id)]);
-        if (payload.openPlanner) setActiveTab("planner");
+        if (payload.openPlanner) {
+          setPlannerDate(planDate);
+          setActiveTab("planner");
+        }
         return updated;
       }
 
@@ -998,7 +1004,9 @@ export function DashboardApp() {
 
       let resultPlan: MealPlanResponse | null = null;
       setMealPlans((prev) => {
-        const existingIdx = prev.findIndex((p) => p.start_date === today && p.end_date === today);
+        const existingIdx = prev.findIndex(
+          (p) => p.start_date === planDate && p.end_date === planDate
+        );
         const base: MealPlanResponse =
           existingIdx >= 0
             ? {
@@ -1009,10 +1017,10 @@ export function DashboardApp() {
                 })),
               }
             : {
-                id: `plan-${today}`,
-                title: payload.title || `Rencana Menu ${today}`,
-                start_date: today,
-                end_date: today,
+                id: `plan-${planDate}`,
+                title: payload.title || `Rencana Menu ${planDate}`,
+                start_date: planDate,
+                end_date: planDate,
                 target_daily_budget:
                   payload.daily_budget ?? profile.active_budget?.daily_budget ?? 25000,
                 currency: "IDR",
@@ -1060,8 +1068,8 @@ export function DashboardApp() {
           base.planned_meals = [
             ...otherSlots,
             {
-              id: currentSlot?.id || `pm-${today}-${payload.meal_type}`,
-              plan_date: today,
+              id: currentSlot?.id || `pm-${planDate}-${payload.meal_type}`,
+              plan_date: planDate,
               meal_type: payload.meal_type,
               estimated_cost_idr: slotCost,
               items: nextItems,
@@ -1080,13 +1088,16 @@ export function DashboardApp() {
         return [base, ...rest];
       });
 
-      if (payload.openPlanner) setActiveTab("planner");
+      if (payload.openPlanner) {
+        setPlannerDate(planDate);
+        setActiveTab("planner");
+      }
       return (
         resultPlan || {
-          id: `plan-${today}`,
-          title: payload.title || `Rencana Menu ${today}`,
-          start_date: today,
-          end_date: today,
+          id: `plan-${planDate}`,
+          title: payload.title || `Rencana Menu ${planDate}`,
+          start_date: planDate,
+          end_date: planDate,
           target_daily_budget: payload.daily_budget ?? 25000,
           currency: "IDR",
           status: "active",
@@ -1821,7 +1832,8 @@ export function DashboardApp() {
               foods={foods}
               categories={categories}
               mealPlans={mealPlans}
-              selectedDate={selectedDate}
+              selectedDate={plannerDate}
+              onDateChange={setPlannerDate}
               activeSlot={activePlannerSlot}
               onSlotChange={setActivePlannerSlot}
               initialBanner={plannerBanner}

@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Search,
   ShoppingBag,
@@ -47,6 +50,7 @@ interface PlannerViewProps {
   categories: FoodCategoryItem[];
   mealPlans: MealPlanResponse[];
   selectedDate?: string;
+  onDateChange?: (newDate: string) => void;
   activeSlot?: PlannerMealType;
   onSlotChange?: (slot: PlannerMealType) => void;
   initialBanner?: string | null;
@@ -97,6 +101,47 @@ function formatRupiah(amount: number): string {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
+function getLocalIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+function formatShortIndonesianDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function findPlanForDate(
+  mealPlans: MealPlanResponse[],
+  targetDate?: string
+): MealPlanResponse | null {
+  if (!targetDate) return mealPlans[0] || null;
+  const exact = mealPlans.find(
+    (p) => p.start_date === targetDate && p.end_date === targetDate
+  );
+  if (exact) return exact;
+  return (
+    mealPlans.find((p) => p.start_date <= targetDate && p.end_date >= targetDate) || null
+  );
+}
+
 function buildFallbackFood(it: {
   food_id: string;
   food_name_id: string;
@@ -137,14 +182,26 @@ function buildInitialSlotMap(
   const validSlots: PlannerMealType[] = ["breakfast", "lunch", "dinner", "snack"];
   const foodById = new Map(foods.map((f) => [f.id, f]));
 
-  const matchingDatePlans = selectedDate
-    ? mealPlans.filter((p) => p.start_date === selectedDate || p.end_date === selectedDate)
-    : [];
-  const sourcePlans = matchingDatePlans.length > 0 ? matchingDatePlans : mealPlans;
+  let sourcePlans: MealPlanResponse[];
+  if (selectedDate) {
+    const exact = mealPlans.filter(
+      (p) => p.start_date === selectedDate && p.end_date === selectedDate
+    );
+    const covering = mealPlans.filter(
+      (p) =>
+        !(p.start_date === selectedDate && p.end_date === selectedDate) &&
+        p.start_date <= selectedDate &&
+        p.end_date >= selectedDate
+    );
+    sourcePlans = [...exact, ...covering];
+  } else {
+    sourcePlans = mealPlans;
+  }
 
-  // Hydrate each slot independently from the newest saved plan containing that slot
+  // Hydrate each slot independently from the newest saved plan covering selectedDate
   for (const plan of sourcePlans) {
     for (const pm of plan.planned_meals || []) {
+      if (selectedDate && pm.plan_date && pm.plan_date !== selectedDate) continue;
       const slot = pm.meal_type as PlannerMealType;
       if (!validSlots.includes(slot) || map[slot].length > 0) continue;
       const seen = new Map<string, ComposedMenuItem>();
@@ -176,6 +233,7 @@ export function PlannerView({
   foods,
   mealPlans,
   selectedDate,
+  onDateChange,
   activeSlot: controlledSlot,
   onSlotChange,
   initialBanner,
@@ -197,11 +255,25 @@ export function PlannerView({
     if (controlledSlot) setMealTypeState(controlledSlot);
   }, [controlledSlot]);
 
+  const [internalDate, setInternalDate] = useState<string>(
+    () => selectedDate || getLocalIsoDate()
+  );
+  const activeDate = selectedDate || internalDate;
+  const activeDateRef = useRef(activeDate);
+  activeDateRef.current = activeDate;
+  const prevActiveDateRef = useRef(activeDate);
+  const todayIso = getLocalIsoDate();
+  const isToday = activeDate === todayIso;
+  const activeDateLabel = useMemo(() => formatShortIndonesianDate(activeDate), [activeDate]);
+
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilterKey>("all");
   const [itemsBySlot, setItemsBySlot] = useState<Record<PlannerMealType, ComposedMenuItem[]>>(() =>
-    buildInitialSlotMap(mealPlans, foods, selectedDate)
+    buildInitialSlotMap(mealPlans, foods, activeDate)
   );
+  const itemsBySlotRef = useRef(itemsBySlot);
+  itemsBySlotRef.current = itemsBySlot;
+  const autoSaveTimerRef = useRef<number | null>(null);
   const lastSyncedSigRef = useRef<Record<PlannerMealType, string>>({
     breakfast: slotSignature(itemsBySlot.breakfast),
     lunch: slotSignature(itemsBySlot.lunch),
@@ -235,8 +307,8 @@ export function PlannerView({
   const [surprising, setSurprising] = useState(false);
   const [aiBanner, setAiBanner] = useState<string | null>(null);
 
-  const [lastSavedPlan, setLastSavedPlan] = useState<MealPlanResponse | null>(
-    mealPlans[0] || null
+  const [lastSavedPlan, setLastSavedPlan] = useState<MealPlanResponse | null>(() =>
+    findPlanForDate(mealPlans, activeDate)
   );
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(initialBanner || null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
@@ -254,11 +326,142 @@ export function PlannerView({
   const [checkedShoppingIds, setCheckedShoppingIds] = useState<Record<string, boolean>>({});
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
 
-  // Sync non-dirty slots whenever external mealPlans update (e.g. added from Rekomendasi)
+  const onSyncRef = useRef(onSyncPlannerSlot);
+  onSyncRef.current = onSyncPlannerSlot;
+  const onSaveRef = useRef(onSaveComposedPlan);
+  onSaveRef.current = onSaveComposedPlan;
+  const portionBudgetRef = useRef(portionBudget);
+  portionBudgetRef.current = portionBudget;
+
+  async function flushSlotsForDate(
+    targetDate: string,
+    snapshotBySlot: Record<PlannerMealType, ComposedMenuItem[]>,
+    slotsToFlush: PlannerMealType[],
+    baselineSigs: Record<PlannerMealType, string>
+  ) {
+    if (slotsToFlush.length === 0) return;
+    if (activeDateRef.current === targetDate) {
+      setAutoSaveStatus("saving");
+      setErrorMsg(null);
+    }
+    try {
+      for (const slot of slotsToFlush) {
+        const slotItems = snapshotBySlot[slot];
+        const sig = slotSignature(slotItems);
+        if (sig === baselineSigs[slot]) {
+          if (activeDateRef.current === targetDate) {
+            dirtySlotsRef.current.delete(slot);
+          }
+          continue;
+        }
+        const payloadItems = slotItems.map((it) => ({
+          food_id: it.food.id,
+          portion_grams: it.portionGrams,
+        }));
+        let saved: MealPlanResponse;
+        if (onSyncRef.current) {
+          saved = await onSyncRef.current({
+            plan_date: targetDate,
+            meal_type: slot,
+            daily_budget: portionBudgetRef.current * 2,
+            items: payloadItems,
+            mode: "replace",
+          });
+        } else {
+          saved = await onSaveRef.current({
+            title: `Rencana Menu ${targetDate}`.trim(),
+            meal_type: slot,
+            daily_budget: portionBudgetRef.current * 2,
+            items: payloadItems,
+          });
+        }
+        if (activeDateRef.current === targetDate) {
+          setLastSavedPlan(saved);
+          if (slotSignature(itemsBySlotRef.current[slot]) === sig) {
+            lastSyncedSigRef.current[slot] = sig;
+            dirtySlotsRef.current.delete(slot);
+          }
+        }
+      }
+      if (activeDateRef.current === targetDate) {
+        setAutoSaveStatus("saved");
+      }
+    } catch {
+      if (activeDateRef.current === targetDate) {
+        setAutoSaveStatus("idle");
+        setErrorMsg("Perubahan belum tersimpan. Coba lagi sebentar.");
+      } else {
+        setErrorMsg(
+          `Perubahan pada ${formatShortIndonesianDate(targetDate)} belum tersimpan. Coba cek kembali.`
+        );
+      }
+    }
+  }
+
+  function handleSelectDate(nextDate: string) {
+    if (!nextDate || !/^\d{4}-\d{2}-\d{2}$/.test(nextDate) || nextDate === activeDate) return;
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+
+    const prevDate = activeDate;
+    const pendingDirty = Array.from(dirtySlotsRef.current);
+    const snapshot = itemsBySlotRef.current;
+    const prevSigs = { ...lastSyncedSigRef.current };
+    dirtySlotsRef.current.clear();
+
+    if (pendingDirty.length > 0) {
+      void flushSlotsForDate(prevDate, snapshot, pendingDirty, prevSigs);
+    }
+
+    prevActiveDateRef.current = nextDate;
+    activeDateRef.current = nextDate;
+    setInternalDate(nextDate);
+    if (onDateChange) onDateChange(nextDate);
+
+    const fromPlans = buildInitialSlotMap(mealPlans, foods, nextDate);
+    lastSyncedSigRef.current = {
+      breakfast: slotSignature(fromPlans.breakfast),
+      lunch: slotSignature(fromPlans.lunch),
+      dinner: slotSignature(fromPlans.dinner),
+      snack: slotSignature(fromPlans.snack),
+    };
+    setItemsBySlot(fromPlans);
+    setLastSavedPlan(findPlanForDate(mealPlans, nextDate));
+    setReplacingFoodId(null);
+    setAutoSaveStatus("idle");
+    setSaveSuccessMsg(null);
+    setErrorMsg(null);
+    setShoppingList(null);
+  }
+
+  // Sync non-dirty slots whenever external mealPlans update (e.g. added from Rekomendasi) or activeDate changes externally
   useEffect(() => {
-    if (mealPlans.length === 0) return;
-    setLastSavedPlan(mealPlans[0]);
-    const fromPlans = buildInitialSlotMap(mealPlans, foods, selectedDate);
+    const dateChanged = prevActiveDateRef.current !== activeDate;
+    const fromPlans = buildInitialSlotMap(mealPlans, foods, activeDate);
+    setLastSavedPlan(findPlanForDate(mealPlans, activeDate));
+
+    if (dateChanged) {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      prevActiveDateRef.current = activeDate;
+      dirtySlotsRef.current.clear();
+      lastSyncedSigRef.current = {
+        breakfast: slotSignature(fromPlans.breakfast),
+        lunch: slotSignature(fromPlans.lunch),
+        dinner: slotSignature(fromPlans.dinner),
+        snack: slotSignature(fromPlans.snack),
+      };
+      setItemsBySlot(fromPlans);
+      setReplacingFoodId(null);
+      setAutoSaveStatus("idle");
+      setShoppingList(null);
+      return;
+    }
+
     setItemsBySlot((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -281,7 +484,7 @@ export function PlannerView({
       }
       return changed ? next : prev;
     });
-  }, [foods, mealPlans, selectedDate]);
+  }, [foods, mealPlans, activeDate]);
 
   // Auto-save dirty slot changes directly to the user's daily meal plan
   const allSlotsSig = useMemo(
@@ -290,60 +493,29 @@ export function PlannerView({
     [itemsBySlot]
   );
 
-  const onSyncRef = useRef(onSyncPlannerSlot);
-  onSyncRef.current = onSyncPlannerSlot;
-  const onSaveRef = useRef(onSaveComposedPlan);
-  onSaveRef.current = onSaveComposedPlan;
-  const portionBudgetRef = useRef(portionBudget);
-  portionBudgetRef.current = portionBudget;
-
   useEffect(() => {
     const dirty = Array.from(dirtySlotsRef.current);
     if (dirty.length === 0) return;
 
-    const timer = window.setTimeout(async () => {
-      setAutoSaveStatus("saving");
-      setErrorMsg(null);
-      try {
-        for (const slot of dirty) {
-          const slotItems = itemsBySlot[slot];
-          const sig = slotSignature(slotItems);
-          if (sig === lastSyncedSigRef.current[slot]) {
-            dirtySlotsRef.current.delete(slot);
-            continue;
-          }
-          const payloadItems = slotItems.map((it) => ({
-            food_id: it.food.id,
-            portion_grams: it.portionGrams,
-          }));
-          let saved: MealPlanResponse;
-          if (onSyncRef.current) {
-            saved = await onSyncRef.current({
-              meal_type: slot,
-              daily_budget: portionBudgetRef.current * 2,
-              items: payloadItems,
-              mode: "replace",
-            });
-          } else {
-            saved = await onSaveRef.current({
-              title: `Rencana Menu ${selectedDate || ""}`.trim(),
-              meal_type: slot,
-              daily_budget: portionBudgetRef.current * 2,
-              items: payloadItems,
-            });
-          }
-          setLastSavedPlan(saved);
-          lastSyncedSigRef.current[slot] = sig;
-          dirtySlotsRef.current.delete(slot);
-        }
-        setAutoSaveStatus("saved");
-      } catch {
-        setAutoSaveStatus("idle");
-        setErrorMsg("Perubahan belum tersimpan. Coba lagi sebentar.");
-      }
+    const saveDate = activeDateRef.current;
+    const timer = window.setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      if (activeDateRef.current !== saveDate) return;
+      void flushSlotsForDate(
+        saveDate,
+        itemsBySlotRef.current,
+        Array.from(dirtySlotsRef.current),
+        { ...lastSyncedSigRef.current }
+      );
     }, 550);
+    autoSaveTimerRef.current = timer;
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      if (autoSaveTimerRef.current === timer) {
+        autoSaveTimerRef.current = null;
+      }
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allSlotsSig]);
 
@@ -629,27 +801,36 @@ export function PlannerView({
   }
 
   async function persistCurrentComposedPlan(): Promise<MealPlanResponse> {
-    const payloadItems = composedItems.map((it) => ({
+    const saveDate = activeDate;
+    const slotToSave = mealType;
+    const itemsSnapshot = composedItems;
+    const payloadItems = itemsSnapshot.map((it) => ({
       food_id: it.food.id,
       portion_grams: it.portionGrams,
     }));
     const saved = onSyncPlannerSlot
       ? await onSyncPlannerSlot({
-          meal_type: mealType,
+          plan_date: saveDate,
+          meal_type: slotToSave,
           daily_budget: portionBudget * 2,
           items: payloadItems,
           mode: "replace",
         })
       : await onSaveComposedPlan({
-          title: `Rencana Menu ${selectedDate || ""}`.trim(),
-          meal_type: mealType,
+          title: `Rencana Menu ${saveDate}`.trim(),
+          meal_type: slotToSave,
           daily_budget: portionBudget * 2,
           items: payloadItems,
         });
-    lastSyncedSigRef.current[mealType] = slotSignature(composedItems);
-    dirtySlotsRef.current.delete(mealType);
-    setLastSavedPlan(saved);
-    setAutoSaveStatus("saved");
+    if (activeDateRef.current === saveDate) {
+      const sig = slotSignature(itemsSnapshot);
+      lastSyncedSigRef.current[slotToSave] = sig;
+      if (slotSignature(itemsBySlotRef.current[slotToSave]) === sig) {
+        dirtySlotsRef.current.delete(slotToSave);
+      }
+      setLastSavedPlan(saved);
+      setAutoSaveStatus("saved");
+    }
     return saved;
   }
 
@@ -730,7 +911,7 @@ export function PlannerView({
   return (
     <div className="flex flex-col gap-5">
       {/* Desktop Top Header Card */}
-      <div className="hidden lg:flex items-center justify-between gap-4 rounded-3xl bg-white border border-[#D7E6DC] px-6 py-4 shadow-xs">
+      <div className="hidden lg:flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white border border-[#D7E6DC] px-6 py-4 shadow-xs">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-display text-[22px] font-bold leading-[30px] text-[#26372F]">
             Perencana Menu Pintar
@@ -743,7 +924,47 @@ export function PlannerView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Date Navigator */}
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF7] border border-[#D7E6DC] px-1.5 py-1">
+            <button
+              type="button"
+              onClick={() => handleSelectDate(shiftIsoDate(activeDate, -1))}
+              aria-label="Tanggal sebelumnya"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#26372F] hover:bg-white cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <label className="inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-[#26372F]">
+              <Calendar className="h-3.5 w-3.5 text-[#365B48]" />
+              <input
+                type="date"
+                value={activeDate}
+                onChange={(e) => {
+                  if (e.target.value) handleSelectDate(e.target.value);
+                }}
+                aria-label="Pilih tanggal rencana menu"
+                className="bg-transparent text-xs font-semibold text-[#26372F] outline-hidden cursor-pointer"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => handleSelectDate(shiftIsoDate(activeDate, 1))}
+              aria-label="Tanggal berikutnya"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#26372F] hover:bg-white cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          {!isToday && (
+            <button
+              type="button"
+              onClick={() => handleSelectDate(todayIso)}
+              className="rounded-full bg-white border border-[#D7E6DC] px-3 py-2 text-xs font-semibold text-[#365B48] hover:bg-[#F8FAF7] cursor-pointer transition-colors"
+            >
+              Hari Ini
+            </button>
+          )}
           <button
             type="button"
             disabled={surprising}
@@ -780,6 +1001,48 @@ export function PlannerView({
           >
             {hasVitCSource ? "✓ Vit C" : "+ Jeruk"}
           </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-white border border-[#D7E6DC] px-3 py-2">
+          <div className="flex flex-1 items-center justify-between gap-1 rounded-full bg-[#F8FAF7] border border-[#D7E6DC] px-1.5 py-1">
+            <button
+              type="button"
+              onClick={() => handleSelectDate(shiftIsoDate(activeDate, -1))}
+              aria-label="Tanggal sebelumnya"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#26372F] hover:bg-white cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <label className="inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-[#26372F]">
+              <Calendar className="h-3.5 w-3.5 text-[#365B48]" />
+              <input
+                type="date"
+                value={activeDate}
+                onChange={(e) => {
+                  if (e.target.value) handleSelectDate(e.target.value);
+                }}
+                aria-label="Pilih tanggal rencana menu"
+                className="bg-transparent text-xs font-semibold text-[#26372F] outline-hidden cursor-pointer"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => handleSelectDate(shiftIsoDate(activeDate, 1))}
+              aria-label="Tanggal berikutnya"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#26372F] hover:bg-white cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          {!isToday && (
+            <button
+              type="button"
+              onClick={() => handleSelectDate(todayIso)}
+              className="shrink-0 rounded-full bg-white border border-[#D7E6DC] px-3 py-1.5 text-[11px] font-semibold text-[#365B48] hover:bg-[#F8FAF7] cursor-pointer"
+            >
+              Hari Ini
+            </button>
+          )}
         </div>
 
         <div className="rounded-[20px] bg-[#E5F0E6]/60 border border-[#D7E6DC] px-4 py-2 text-xs leading-[18px] text-[#26372F]">
@@ -959,8 +1222,12 @@ export function PlannerView({
                   {autoSaveStatus === "saving"
                     ? "Menyimpan perubahan..."
                     : autoSaveStatus === "saved"
-                      ? "Tersimpan otomatis di rencana hari ini"
-                      : "Perubahan otomatis masuk ke rencana menu"}
+                      ? isToday
+                        ? "Tersimpan otomatis di rencana hari ini"
+                        : `Tersimpan otomatis untuk ${activeDateLabel}`
+                      : isToday
+                        ? "Perubahan otomatis masuk ke rencana menu"
+                        : `Rencana menu untuk ${activeDateLabel}`}
                 </p>
               </div>
               <span className="rounded-full bg-[#E5F0E6] px-3 py-1 text-xs font-semibold text-[#26372F] shrink-0">
@@ -1327,7 +1594,9 @@ export function PlannerView({
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h3 className="font-display text-base sm:text-lg font-semibold text-[#26372F]">
-              Ringkasan Rencana Menu Hari Ini
+              {isToday
+                ? "Ringkasan Rencana Menu Hari Ini"
+                : `Ringkasan Rencana Menu — ${activeDateLabel}`}
             </h3>
             <p className="text-xs text-[#53625A]">
               Semua menu yang kamu susun atau tambahkan dari Rekomendasi langsung tampil di sini.

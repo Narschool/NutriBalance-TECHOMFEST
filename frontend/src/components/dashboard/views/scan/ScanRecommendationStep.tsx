@@ -436,13 +436,20 @@ export function ScanRecommendationStep({
     setOptimisticSlotDelta({});
   }, [mealPlans, targetSlot]);
 
-  // Real items currently stored in Perencana Menu for the chosen slot
+  // Real items currently stored in Perencana Menu for the chosen slot on this date
   const plannedItemsInSlot = useMemo(() => {
     const today = daily.summary.summary_date || new Date().toISOString().slice(0, 10);
-    const matching = mealPlans.filter((p) => p.start_date === today || p.end_date === today);
-    const source = matching.length > 0 ? matching : mealPlans;
-    for (const plan of source) {
-      const pm = (plan.planned_meals || []).find((m) => m.meal_type === targetSlot);
+    const exact = mealPlans.filter((p) => p.start_date === today && p.end_date === today);
+    const covering = mealPlans.filter(
+      (p) =>
+        !(p.start_date === today && p.end_date === today) &&
+        p.start_date <= today &&
+        p.end_date >= today
+    );
+    for (const plan of [...exact, ...covering]) {
+      const pm = (plan.planned_meals || []).find(
+        (m) => m.meal_type === targetSlot && (!m.plan_date || m.plan_date === today)
+      );
       if (pm && pm.items.length > 0) {
         return pm.items;
       }

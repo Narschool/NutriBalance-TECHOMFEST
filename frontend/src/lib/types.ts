@@ -530,6 +530,7 @@ export interface NotificationReadAllResponse {
 export type PlannerMealType = "breakfast" | "lunch" | "dinner" | "snack";
 
 export interface PlannerSlotSyncPayload {
+  plan_date?: string;
   meal_type: PlannerMealType;
   items: Array<{ food_id: string; portion_grams: number }>;
   mode?: "replace" | "append" | "remove";

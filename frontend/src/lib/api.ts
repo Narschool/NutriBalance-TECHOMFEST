@@ -383,7 +383,7 @@ export const backendApi = {
       body: JSON.stringify({ items }),
     }),
 
-  listMealPlans: () => requestJson<MealPlanResponse[]>("/api/backend/meal-plans"),
+  listMealPlans: () => requestJson<MealPlanResponse[]>("/api/backend/meal-plans?limit=100"),
   createMealPlan: (payload: {
     title: string;
     start_date: string;
