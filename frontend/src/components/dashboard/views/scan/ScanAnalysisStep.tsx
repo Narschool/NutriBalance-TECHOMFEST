@@ -593,7 +593,7 @@ export function ScanAnalysisStep({
               onClick={() => setSimTeaInhibitor((v) => !v)}
               className={`hidden sm:inline-flex rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer border ${
                 simTeaInhibitor
-                  ? "bg-[#F1C98B] border-[#7E5700]/40 text-[#281900]"
+                  ? "bg-[#F1C98B] border-transparent text-[#281900]"
                   : "bg-[#F8FAF7] border-[#D7E6DC] text-[#26372F]"
               }`}
             >
@@ -604,7 +604,7 @@ export function ScanAnalysisStep({
               onClick={() => setSimLimitedData((v) => !v)}
               className={`hidden sm:inline-flex rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer border ${
                 simLimitedData
-                  ? "bg-[#DCEAF4] border-[#365B48]/40 text-[#101D24]"
+                  ? "bg-[#DCEAF4] border-transparent text-[#101D24]"
                   : "bg-[#F8FAF7] border-[#D7E6DC] text-[#26372F]"
               }`}
             >
@@ -657,7 +657,7 @@ export function ScanAnalysisStep({
               <button
                 type="button"
                 onClick={onOpenRecommendations}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-4 py-2 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer group"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] px-4 py-2 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer group"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[#365B48] group-hover:text-white transition-colors" />
                 <span>Rekomendasi Makanan</span>
@@ -839,7 +839,7 @@ export function ScanAnalysisStep({
             <button
               type="button"
               onClick={onOpenRecommendations}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#8BB59A] py-3 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#E5F0E6] py-3 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
             >
               <Sparkles className="h-4 w-4 text-[#365B48]" />
               <span>Lihat Rekomendasi Makanan &amp; Nutrisi</span>

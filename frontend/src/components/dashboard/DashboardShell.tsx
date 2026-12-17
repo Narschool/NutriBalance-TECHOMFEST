@@ -127,8 +127,8 @@ export function DashboardShell({
                   onClick={() => onTabChange(item.id)}
                   className={`flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer active:scale-[0.98] ${
                     isActive
-                      ? "bg-[#365B48] border-[#264636] text-white shadow-xs"
-                      : "border-transparent text-[#53625A] hover:bg-[#E5F0E6]/70 hover:border-[#365B48]/40 hover:text-[#26372F] active:bg-[#E5F0E6] active:border-[#365B48]"
+                      ? "bg-[#365B48] border-transparent text-white shadow-xs"
+                      : "border-transparent text-[#53625A] hover:bg-[#E5F0E6]/70 hover:text-[#26372F] active:bg-[#E5F0E6]"
                   }`}
                 >
                   <Icon className="h-5 w-5 shrink-0" />
@@ -184,7 +184,7 @@ export function DashboardShell({
                 setMobileMenuOpen(true);
               }}
               aria-label="Buka menu navigasi"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D7E6DC] bg-[#E5F0E6] text-[#365B48] font-display font-bold text-sm"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E5F0E6] text-[#365B48] font-display font-bold text-sm"
             >
               {firstName.slice(0, 1).toUpperCase()}
             </button>
@@ -351,7 +351,7 @@ export function DashboardShell({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="flex items-center justify-center gap-2 rounded-full border border-[#D7E6DC] py-2.5 text-xs font-semibold text-[#690005] bg-[#FFEDEA]"
+                  className="flex items-center justify-center gap-2 rounded-full py-2.5 text-xs font-semibold text-[#690005] bg-[#FFEDEA] hover:bg-[#FFDAD4] transition-colors cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Keluar Akun</span>

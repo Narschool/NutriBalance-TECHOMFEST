@@ -431,15 +431,19 @@ export function CatatMakananManual({
                     }}
                     className={`rounded-[20px] px-3 py-2.5 text-xs font-semibold cursor-pointer transition-all active:scale-[0.98] inline-flex items-center justify-center gap-1.5 ${
                       active
-                        ? "bg-[#E5F0E6] border-2 border-[#365B48] text-[#1D3B2C] shadow-xs"
+                        ? "bg-[#365B48] border border-transparent text-white shadow-xs"
                         : slotCount > 0
-                          ? "bg-[#F1F7F3] border border-[#8BB59A] text-[#26372F] hover:border-[#365B48]"
+                          ? "bg-[#E5F0E6] border border-transparent text-[#1D3B2C] hover:bg-[#d7e8d9]"
                           : "bg-white border border-[#D7E6DC] text-[#26372F] hover:bg-[#F8FAF7]"
                     }`}
                   >
                     <span>{opt.label}</span>
                     {slotCount > 0 && (
-                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#365B48] px-1 text-[10px] font-bold text-white">
+                      <span
+                        className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                          active ? "bg-white text-[#365B48]" : "bg-[#365B48] text-white"
+                        }`}
+                      >
                         {slotCount}
                       </span>
                     )}
@@ -598,7 +602,7 @@ export function CatatMakananManual({
                 <button
                   type="button"
                   onClick={() => openCustomModal(query)}
-                  className="rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer shrink-0"
+                  className="rounded-full bg-[#E5F0E6] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer shrink-0"
                 >
                   + Input Makanan Custom
                 </button>

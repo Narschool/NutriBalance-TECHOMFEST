@@ -585,7 +585,7 @@ export function JournalView({
             <button
               type="button"
               onClick={() => setCustomModalOpen(true)}
-              className="shrink-0 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
+              className="shrink-0 rounded-full bg-[#E5F0E6] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
             >
               + Makanan Kustom
             </button>
@@ -723,7 +723,7 @@ export function JournalView({
                       setTargetMealType(slot.type);
                       setPickerModalOpen(true);
                     }}
-                    className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
+                    className="hidden sm:inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
                   >
                     + Tambah Makanan
                   </button>
@@ -867,7 +867,7 @@ export function JournalView({
                   setPickerModalOpen(false);
                   setCustomModalOpen(true);
                 }}
-                className="rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
+                className="rounded-full bg-[#E5F0E6] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
               >
                 + Makanan Kustom
               </button>

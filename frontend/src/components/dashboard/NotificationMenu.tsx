@@ -180,8 +180,8 @@ export function NotificationMenu({
         aria-haspopup="dialog"
         className={`relative flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] transition-all cursor-pointer active:scale-95 ${
           open
-            ? "border-[#365B48] bg-[#E5F0E6] text-[#365B48] shadow-xs"
-            : "border-[#D7E6DC] bg-white text-[#26372F] shadow-2xs hover:border-[#365B48] hover:bg-[#E5F0E6]/70 active:border-[#365B48] active:bg-[#E5F0E6]"
+            ? "border-transparent bg-[#E5F0E6] text-[#365B48] shadow-xs"
+            : "border-[#D7E6DC] bg-white text-[#26372F] shadow-2xs hover:border-transparent hover:bg-[#E5F0E6]/80 active:bg-[#E5F0E6]"
         }`}
       >
         <BellIcon className="h-4 w-4" />
@@ -280,7 +280,7 @@ export function NotificationMenu({
                     <button
                       type="button"
                       onClick={() => void onUpdatePreferences({ enabled: true })}
-                      className="shrink-0 rounded-full border border-[#365B48] bg-[#E5F0E6] px-2.5 py-1 text-[11px] font-semibold text-[#264636] hover:bg-[#365B48] hover:text-white active:scale-95 transition cursor-pointer"
+                      className="shrink-0 rounded-full bg-[#E5F0E6] px-2.5 py-1 text-[11px] font-semibold text-[#264636] hover:bg-[#365B48] hover:text-white active:scale-95 transition cursor-pointer"
                     >
                       Aktifkan
                     </button>
@@ -470,7 +470,7 @@ export function NotificationMenu({
                     <button
                       type="button"
                       onClick={() => void handleEnableBrowserNotifications()}
-                      className="mt-0.5 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#365B48] border border-[#264636] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#2C4B3B] active:scale-[0.98] transition cursor-pointer"
+                      className="mt-0.5 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#365B48] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#2C4B3B] active:scale-[0.98] transition cursor-pointer"
                     >
                       <Bell className="h-3.5 w-3.5" />
                       <span>Izinkan Notifikasi Browser</span>

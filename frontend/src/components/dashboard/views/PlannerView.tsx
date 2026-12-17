@@ -759,7 +759,7 @@ export function PlannerView({
                   <button
                     type="button"
                     onClick={() => handleAddIngredient(food)}
-                    className="shrink-0 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white hover:border-[#365B48] active:scale-[0.98] transition-all cursor-pointer"
+                    className="shrink-0 rounded-full bg-[#E5F0E6] px-3.5 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
                   >
                     + Tambah
                   </button>
@@ -820,7 +820,7 @@ export function PlannerView({
               <button
                 type="button"
                 onClick={() => setMobileLibraryOpen(true)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] border border-[#8BB59A] px-3 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full bg-[#E5F0E6] px-3 py-1.5 text-xs font-semibold text-[#1D3B2C] shadow-xs hover:bg-[#365B48] hover:text-white active:scale-[0.98] transition-all cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Tambah Bahan</span>
@@ -844,9 +844,9 @@ export function PlannerView({
                     }}
                     className={`rounded-full py-2 px-1.5 text-[11px] font-semibold cursor-pointer transition-all active:scale-[0.98] ${
                       active
-                        ? "bg-[#365B48] border-[1.5px] border-[#264636] text-white shadow-xs"
+                        ? "bg-[#365B48] border-[1.5px] border-transparent text-white shadow-xs"
                         : slotCount > 0
-                          ? "bg-[#E5F0E6] border-[1.5px] border-[#8BB59A] text-[#1D3B2C] hover:border-[#365B48]"
+                          ? "bg-[#E5F0E6] border-[1.5px] border-transparent text-[#1D3B2C] hover:bg-[#d7e8d9]"
                           : "bg-[#F8FAF7] border-[1.5px] border-[#D7E6DC] text-[#53625A] hover:border-[#365B48]/50 hover:text-[#26372F]"
                     }`}
                   >

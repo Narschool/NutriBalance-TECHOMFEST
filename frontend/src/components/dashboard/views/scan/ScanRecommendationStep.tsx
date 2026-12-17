@@ -756,8 +756,8 @@ export function ScanRecommendationStep({
                   }}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                     focusFilter === "AUTO"
-                      ? "bg-[#365B48] border border-[#365B48] text-white"
-                      : "bg-white border border-[#B8D4C2] text-[#26372F] hover:bg-[#E5F0E6] hover:border-[#365B48]"
+                      ? "bg-[#365B48] border border-transparent text-white"
+                      : "bg-white border border-[#B8D4C2] text-[#26372F] hover:bg-[#E5F0E6] hover:border-transparent"
                   }`}
                 >
                   Semua Prioritas
@@ -774,8 +774,8 @@ export function ScanRecommendationStep({
                       }}
                       className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                         active
-                          ? "bg-[#365B48] border border-[#365B48] text-white"
-                          : "bg-[#FFF6E5] border border-[#DFB66F] text-[#281900] hover:bg-[#F1C98B] hover:border-[#7E5700]"
+                          ? "bg-[#365B48] border border-transparent text-white"
+                          : "bg-[#FFF1D6] border border-transparent text-[#281900] hover:bg-[#F1C98B]"
                       }`}
                     >
                       {g.label} • sisa {formatNum(g.remaining, g.digits)} {g.unit}
@@ -909,7 +909,7 @@ export function ScanRecommendationStep({
               onClick={() => setShowMoreFilters((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] cursor-pointer transition-all ${
                 showMoreFilters || prepFilter !== "ALL" || prefFilter !== "ALL" || sourceFilter !== "ALL"
-                  ? "border-[#365B48] bg-[#E5F0E6] text-[#1D3B2C]"
+                  ? "border-transparent bg-[#E5F0E6] text-[#1D3B2C]"
                   : "border-[#B8D4C2] bg-white text-[#26372F] hover:bg-[#F1F7F3] hover:border-[#365B48]"
               }`}
             >
@@ -1106,8 +1106,8 @@ export function ScanRecommendationStep({
                             }
                             className={`flex-1 rounded-full py-2.5 px-3 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                               isSim
-                                ? "bg-[#365B48] border border-[#365B48] text-white shadow-sm hover:bg-[#2C4B3B]"
-                                : "bg-[#E5F0E6] border border-[#8BB59A] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white hover:border-[#365B48]"
+                                ? "bg-[#365B48] text-white shadow-sm hover:bg-[#2C4B3B]"
+                                : "bg-[#E5F0E6] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white"
                             }`}
                           >
                             {isSim ? "Terpilih ✓" : "+ Simulasikan"}
@@ -1281,8 +1281,8 @@ export function ScanRecommendationStep({
                       }
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-xs active:scale-[0.98] transition-all cursor-pointer ${
                         isSelected
-                          ? "bg-[#365B48] border border-[#365B48] text-white"
-                          : "bg-[#E5F0E6] border border-[#8BB59A] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white hover:border-[#365B48]"
+                          ? "bg-[#365B48] text-white"
+                          : "bg-[#E5F0E6] text-[#1D3B2C] hover:bg-[#365B48] hover:text-white"
                       }`}
                     >
                       {isSelected ? "Dipilih ✓" : "Coba"}

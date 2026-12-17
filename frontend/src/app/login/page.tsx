@@ -117,7 +117,7 @@ export default function LoginPage() {
             type="button"
             onClick={handleDemo}
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#E5F0E6] border border-[#D7E6DC] py-3 text-sm font-semibold text-[#26372F] hover:bg-[#d7e8d9] transition-colors cursor-pointer"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#E5F0E6] py-3 text-sm font-semibold text-[#26372F] hover:bg-[#d7e8d9] transition-colors cursor-pointer"
           >
             <Sparkles className="h-4 w-4 text-[#365B48]" />
             <span>Coba Demo Dasbor (Alex)</span>

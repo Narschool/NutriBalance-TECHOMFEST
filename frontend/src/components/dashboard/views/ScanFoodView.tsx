@@ -445,7 +445,7 @@ export function ScanFoodView({
             <button
               type="button"
               onClick={onFallbackManual}
-              className="rounded-full border border-[#D7E6DC] bg-[#E5F0E6] px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
+              className="rounded-full bg-[#E5F0E6] px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
             >
               Input Makanan Manual
             </button>
@@ -813,7 +813,7 @@ export function ScanFoodView({
           <button
             type="button"
             onClick={() => setStage("recommendations")}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] border border-[#D7E6DC] px-3.5 py-1.5 text-xs font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F0E6] px-3.5 py-1.5 text-xs font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#365B48]" />
             <span className="sm:hidden">Rekomendasi</span>
@@ -946,7 +946,7 @@ export function ScanFoodView({
           <button
             type="button"
             onClick={() => cameraInputRef.current?.click()}
-            className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#E5F0E6] border border-[#D7E6DC] px-6 py-3 text-sm font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[#E5F0E6] px-6 py-3 text-sm font-semibold text-[#26372F] hover:bg-[#D7E6DC] cursor-pointer"
           >
             <Camera className="h-4 w-4" />
             <span>Ambil Foto</span>
