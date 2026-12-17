@@ -1216,7 +1216,7 @@ export function ProfileWizard() {
                       </label>
                       <input
                         type="number"
-                        step={1000}
+                        step={1}
                         min={5000}
                         value={form.dailyBudget ?? ""}
                         onChange={(e) =>
@@ -1236,7 +1236,8 @@ export function ProfileWizard() {
                       </label>
                       <input
                         type="number"
-                        step={5000}
+                        min={0}
+                        step={1}
                         value={form.weeklyBudget ?? ""}
                         onChange={(e) =>
                           setForm({

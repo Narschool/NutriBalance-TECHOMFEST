@@ -616,7 +616,7 @@ export function CatatMakananManual({
                   type="number"
                   min={0.25}
                   max={2000}
-                  step={0.5}
+                  step="any"
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(0.25, Number(e.target.value)))}
                   aria-label="Jumlah porsi"
@@ -663,7 +663,7 @@ export function CatatMakananManual({
                   type="number"
                   min={0.25}
                   max={2000}
-                  step={0.5}
+                  step="any"
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(0.25, Number(e.target.value)))}
                   className="rounded-[20px] border border-[#D7E6DC] bg-white px-3 py-2 text-sm text-[#26372F]"
@@ -1016,7 +1016,7 @@ export function CatatMakananManual({
                       type="number"
                       min={0}
                       max={500000}
-                      step="500"
+                      step={1}
                       placeholder="mis. 12000"
                       value={customPriceIdr}
                       onChange={(e) => setCustomPriceIdr(e.target.value)}

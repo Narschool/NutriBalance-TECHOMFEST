@@ -621,7 +621,7 @@ export function CatatBiayaView({
               <input
                 type="number"
                 min={0}
-                step={500}
+                step={1}
                 value={calcPurchasePrice}
                 onChange={(e) => setCalcPurchasePrice(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-[#D7E6DC] bg-[#F8FAF7] px-3.5 py-2.5 text-sm text-[#26372F] focus:border-[#365B48] focus:bg-white focus:outline-none"
@@ -710,7 +710,7 @@ export function CatatBiayaView({
                   <input
                     type="number"
                     min={0}
-                    step={500}
+                    step={1}
                     value={cookCost}
                     onChange={(e) =>
                       onChangeComparisonCosts({
@@ -731,7 +731,7 @@ export function CatatBiayaView({
                   <input
                     type="number"
                     min={0}
-                    step={500}
+                    step={1}
                     value={canteenCost}
                     onChange={(e) =>
                       onChangeComparisonCosts({
@@ -752,7 +752,7 @@ export function CatatBiayaView({
                   <input
                     type="number"
                     min={0}
-                    step={500}
+                    step={1}
                     value={deliveryCost}
                     onChange={(e) =>
                       onChangeComparisonCosts({
@@ -925,8 +925,9 @@ export function CatatBiayaView({
                   <input
                     type="number"
                     required
-                    min={100}
-                    step={500}
+                    min={1}
+                    max={50000000}
+                    step={1}
                     value={formAmount}
                     onChange={(e) => setFormAmount(e.target.value)}
                     placeholder="15000"
@@ -1035,7 +1036,7 @@ export function CatatBiayaView({
                   type="number"
                   required
                   min={5000}
-                  step={1000}
+                  step={1}
                   value={budgetInput}
                   onChange={(e) => setBudgetInput(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#D7E6DC] bg-[#F8FAF7] px-3.5 py-2.5 text-sm font-semibold text-[#26372F] focus:border-[#365B48] focus:bg-white focus:outline-none"

@@ -443,7 +443,7 @@ export function ProfileAkgView({
               </label>
               <input
                 type="number"
-                step={1000}
+                step={1}
                 min={5000}
                 value={dailyBudget}
                 onChange={(e) => setDailyBudget(Number(e.target.value))}

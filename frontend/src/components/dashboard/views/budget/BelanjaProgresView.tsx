@@ -296,7 +296,7 @@ export function BelanjaProgresView({
                 <input
                   type="number"
                   min={0}
-                  step={500}
+                  step={1}
                   value={newItemPrice}
                   onChange={(e) => setNewItemPrice(e.target.value)}
                   placeholder="5000"
