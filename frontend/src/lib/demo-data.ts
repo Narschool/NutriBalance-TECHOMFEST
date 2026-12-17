@@ -10,6 +10,8 @@ import type {
   MealResponse,
   MoodCheckinResponse,
   NourishQuestSummaryResponse,
+  NotificationItem,
+  NotificationPreferences,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
   ProfileResponse,
@@ -1033,3 +1035,51 @@ export const DEMO_EXPENSE_SUMMARY: ExpenseSummaryResponse = {
   remaining_today_idr: 7000,
   estimated_monthly_savings_idr: 285000,
 };
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  enabled: true,
+  meal_reminders: true,
+  nutrition_tips: true,
+  mood_reminders: true,
+  quest_reminders: true,
+  budget_reminders: true,
+};
+
+export const DEMO_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: "notif-demo-1",
+    channel: "in_app",
+    category: "meal",
+    title: "Waktunya jeda untuk makan siang",
+    body: "Jika jadwal kuliahmu padat, pilih menu praktis yang mengandung karbohidrat dan protein. Foto makananmu atau catat cepat di Jurnal Makanan.",
+    action_tab: "jurnal",
+    action_label: "Catat Makan Siang",
+    is_read: false,
+    read_at: null,
+    created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "notif-demo-2",
+    channel: "in_app",
+    category: "nutrition",
+    title: "Lengkapi Zat Besi di menu berikutnya",
+    body: "Tempe, bayam, atau telur yang dipadukan dengan jeruk (Vitamin C) membantu penyerapan zat besi nabati lebih optimal.",
+    action_tab: "profil",
+    action_label: "Lihat Rekomendasi",
+    is_read: false,
+    read_at: null,
+    created_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "notif-demo-3",
+    channel: "in_app",
+    category: "mood",
+    title: "Apa kabarmu hari ini?",
+    body: "Luangkan 30 detik untuk cek suasana hati dan beban kuliahmu agar NutriBalance dapat menyesuaikan ide menu yang lebih nyaman.",
+    action_tab: "tenang",
+    action_label: "Cek Kondisi",
+    is_read: true,
+    read_at: new Date(Date.now() - 90 * 60 * 1000).toISOString(),
+    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  },
+];

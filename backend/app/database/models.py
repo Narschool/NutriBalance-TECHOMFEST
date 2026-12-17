@@ -38,7 +38,10 @@ from app.modules.meal_planner.models import (  # noqa: F401
     ShoppingList,
     ShoppingListItem,
 )
-from app.modules.notifications.models import NotificationRecord  # noqa: F401
+from app.modules.notifications.models import (  # noqa: F401
+    NotificationPreference,
+    NotificationRecord,
+)
 from app.modules.nutrient_synergy.models import (  # noqa: F401
     NutrientInhibitorRule,
     NutrientSynergyRule,

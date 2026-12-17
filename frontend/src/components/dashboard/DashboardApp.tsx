@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authApi, backendApi, onSessionExpired } from "@/lib/api";
 import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
   DEMO_AKG,
   DEMO_CATEGORIES,
   DEMO_CHECKINS,
@@ -15,6 +16,7 @@ import {
   DEMO_MEALS,
   DEMO_MEAL_COMBOS,
   DEMO_MEAL_PLANS,
+  DEMO_NOTIFICATIONS,
   DEMO_NUTRITION_INSIGHT,
   DEMO_PROFILE,
   DEMO_QUESTS,
@@ -37,6 +39,8 @@ import type {
   MealResponse,
   MoodCheckinResponse,
   NourishQuestSummaryResponse,
+  NotificationItem,
+  NotificationPreferences,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
   ProfileResponse,
@@ -129,6 +133,60 @@ export function DashboardApp() {
     useState<ExpenseSummaryResponse>(DEMO_EXPENSE_SUMMARY);
   const [activeShoppingList, setActiveShoppingList] =
     useState<ShoppingListResponse>(DEMO_SHOPPING_LIST);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFERENCES
+  );
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+
+  const surfaceBrowserNotification = useCallback(
+    (items: NotificationItem[], prefs: NotificationPreferences) => {
+      if (
+        !prefs.enabled ||
+        typeof window === "undefined" ||
+        !("Notification" in window) ||
+        window.Notification.permission !== "granted"
+      ) {
+        return;
+      }
+      const unread = items.filter((item) => !item.is_read);
+      if (unread.length === 0) return;
+      try {
+        const key = "nb_seen_browser_notifs";
+        const raw = window.sessionStorage.getItem(key);
+        const seen = new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
+        const fresh = unread.filter((item) => !seen.has(item.id));
+        if (fresh.length === 0) return;
+        const newest = fresh[0];
+        new window.Notification(newest.title, {
+          body: newest.body,
+          icon: "/favicon.ico",
+          tag: newest.id,
+        });
+        for (const item of fresh) seen.add(item.id);
+        window.sessionStorage.setItem(key, JSON.stringify(Array.from(seen).slice(-50)));
+      } catch {
+        // Ignore storage/notification API errors gracefully
+      }
+    },
+    []
+  );
+
+  const refreshNotifications = useCallback(async () => {
+    setNotificationsLoading(true);
+    try {
+      const res = await backendApi.listNotifications();
+      setNotifications(res.items);
+      setUnreadNotificationCount(res.unread_count);
+      setNotificationPreferences(res.preferences);
+      surfaceBrowserNotification(res.items, res.preferences);
+    } catch {
+      // Non-critical background sync; keep current list intact
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }, [surfaceBrowserNotification]);
 
   const loadBackendDashboard = useCallback(async (targetDate?: string) => {
     const day = targetDate || selectedDateRef.current;
@@ -149,6 +207,7 @@ export function DashboardApp() {
       backendApi.getWeeklyProgress(day),
       backendApi.listExpenses(),
       backendApi.listShoppingLists(),
+      backendApi.listNotifications(),
     ]);
 
     const [
@@ -168,6 +227,7 @@ export function DashboardApp() {
       weeklyRes,
       expensesRes,
       shoppingRes,
+      notificationsRes,
     ] = results;
 
     const succeededCount = results.filter((r) => r.status === "fulfilled").length;
@@ -193,6 +253,15 @@ export function DashboardApp() {
     }
     if (weeklyRes.status === "fulfilled") setWeekly(weeklyRes.value);
     if (expensesRes.status === "fulfilled") setExpenseSummary(expensesRes.value);
+    if (notificationsRes.status === "fulfilled") {
+      setNotifications(notificationsRes.value.items);
+      setUnreadNotificationCount(notificationsRes.value.unread_count);
+      setNotificationPreferences(notificationsRes.value.preferences);
+      surfaceBrowserNotification(
+        notificationsRes.value.items,
+        notificationsRes.value.preferences
+      );
+    }
 
     const shoppingList = shoppingRes.status === "fulfilled" ? shoppingRes.value : [];
     const plansList = plansRes.status === "fulfilled" ? plansRes.value : [];
@@ -225,7 +294,7 @@ export function DashboardApp() {
         total_estimated_cost_idr: 0,
       });
     }
-  }, []);
+  }, [surfaceBrowserNotification]);
 
   const refreshNutritionSnapshot = useCallback(async (targetDate?: string) => {
     const day = targetDate || selectedDateRef.current;
@@ -273,6 +342,9 @@ export function DashboardApp() {
           setMealPlans(DEMO_MEAL_PLANS);
           setCheckins(DEMO_CHECKINS);
           setSproutCount(DEMO_QUESTS.sprout_points);
+          setNotifications(DEMO_NOTIFICATIONS);
+          setUnreadNotificationCount(DEMO_NOTIFICATIONS.filter((n) => !n.is_read).length);
+          setNotificationPreferences(DEFAULT_NOTIFICATION_PREFERENCES);
         }
       } catch {
         if (active) {
@@ -282,6 +354,9 @@ export function DashboardApp() {
           setMealPlans(DEMO_MEAL_PLANS);
           setCheckins(DEMO_CHECKINS);
           setSproutCount(DEMO_QUESTS.sprout_points);
+          setNotifications(DEMO_NOTIFICATIONS);
+          setUnreadNotificationCount(DEMO_NOTIFICATIONS.filter((n) => !n.is_read).length);
+          setNotificationPreferences(DEFAULT_NOTIFICATION_PREFERENCES);
         }
       } finally {
         if (active) setBooting(false);
@@ -702,6 +777,7 @@ export function DashboardApp() {
       const updatedQuests = await backendApi.getQuests();
       setQuests(updatedQuests);
       setSproutCount(updatedQuests.sprout_points);
+      void refreshNotifications();
       return res;
     }
       const offlineCheckin: MoodCheckinResponse = {
@@ -1217,6 +1293,7 @@ export function DashboardApp() {
     if (mode === "backend") {
       await backendApi.createExpense(payload);
       setExpenseSummary(await backendApi.listExpenses());
+      void refreshNotifications();
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
@@ -1345,6 +1422,7 @@ export function DashboardApp() {
       const updated = await backendApi.completeQuest(questCode);
       setQuests(updated);
       setSproutCount(updated.sprout_points);
+      void refreshNotifications();
       return updated;
     }
     let nextState = quests;
@@ -1369,6 +1447,105 @@ export function DashboardApp() {
     return nextState;
   }
 
+  async function handleMarkNotificationRead(notificationId: string) {
+    const target = notifications.find((item) => item.id === notificationId);
+    if (!target || target.is_read) return;
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((item) =>
+        item.id === notificationId ? { ...item, is_read: true, read_at: nowIso } : item
+      )
+    );
+    setUnreadNotificationCount((prev) => Math.max(0, prev - 1));
+    if (mode === "backend") {
+      try {
+        await backendApi.markNotificationRead(notificationId);
+      } catch {
+        void refreshNotifications();
+      }
+    }
+  }
+
+  async function handleMarkAllNotificationsRead() {
+    if (unreadNotificationCount === 0) return;
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((item) => (item.is_read ? item : { ...item, is_read: true, read_at: nowIso }))
+    );
+    setUnreadNotificationCount(0);
+    if (mode === "backend") {
+      try {
+        await backendApi.markAllNotificationsRead();
+      } catch {
+        void refreshNotifications();
+      }
+    }
+  }
+
+  async function handleDismissNotification(notificationId: string) {
+    const target = notifications.find((item) => item.id === notificationId);
+    setNotifications((prev) => prev.filter((item) => item.id !== notificationId));
+    if (target && !target.is_read) {
+      setUnreadNotificationCount((prev) => Math.max(0, prev - 1));
+    }
+    if (mode === "backend") {
+      try {
+        await backendApi.dismissNotification(notificationId);
+      } catch {
+        void refreshNotifications();
+      }
+    }
+  }
+
+  async function handleUpdateNotificationPreferences(patch: Partial<NotificationPreferences>) {
+    const prevPrefs = notificationPreferences;
+    const optimistic = { ...prevPrefs, ...patch };
+    setNotificationPreferences(optimistic);
+    if (mode === "backend") {
+      try {
+        const updated = await backendApi.updateNotificationPreferences(patch);
+        setNotificationPreferences(updated);
+        if (!prevPrefs.enabled && updated.enabled) {
+          void refreshNotifications();
+        }
+      } catch {
+        setNotificationPreferences(prevPrefs);
+      }
+    }
+  }
+
+  function handleSelectNotification(item: NotificationItem) {
+    if (!item.is_read) {
+      void handleMarkNotificationRead(item.id);
+    }
+    const validTabs: DashboardTab[] = [
+      "beranda",
+      "profil",
+      "scan",
+      "planner",
+      "jurnal",
+      "tenang",
+      "biaya",
+      "progres",
+    ];
+    const nextTab: DashboardTab = validTabs.includes(item.action_tab as DashboardTab)
+      ? (item.action_tab as DashboardTab)
+      : "beranda";
+    if (item.category === "mood") {
+      setTenangSubView("checkin");
+      setActiveTab("tenang");
+      return;
+    }
+    if (item.category === "nutrition" && nextTab === "profil") {
+      setProfilSubView("rekomendasi");
+      setActiveTab("profil");
+      return;
+    }
+    if (nextTab === "tenang") setTenangSubView("hub");
+    if (nextTab === "profil") setProfilSubView("hub");
+    setActiveTab(nextTab);
+  }
+
   return (
     <DashboardShell
       activeTab={activeTab}
@@ -1387,6 +1564,17 @@ export function DashboardApp() {
       mode={mode}
       sproutCount={sproutCount}
       onLogout={handleLogout}
+      notifications={notifications}
+      unreadNotificationCount={unreadNotificationCount}
+      notificationPreferences={notificationPreferences}
+      notificationsLoading={notificationsLoading}
+      onOpenNotifications={() => {
+        if (mode === "backend") void refreshNotifications();
+      }}
+      onSelectNotification={handleSelectNotification}
+      onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+      onDismissNotification={handleDismissNotification}
+      onUpdateNotificationPreferences={handleUpdateNotificationPreferences}
     >
       {sessionExpired && (
         <div className="rounded-3xl bg-[#FFEDEA] border border-[#BA1A1A]/30 px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -16,6 +16,10 @@ import type {
   MealResponse,
   MoodCheckinResponse,
   NourishQuestSummaryResponse,
+  NotificationItem,
+  NotificationListResponse,
+  NotificationPreferences,
+  NotificationReadAllResponse,
   NutrientGapsResponse,
   NutritionAiInsightResponse,
   ProfileResponse,
@@ -534,4 +538,26 @@ export const backendApi = {
     requestJson<WeeklyProgressResponse>(
       `/api/backend/progress/weekly${endDate ? `?end_date=${endDate}` : ""}`
     ),
+
+  listNotifications: (limit = 30) =>
+    requestJson<NotificationListResponse>(`/api/backend/notifications?limit=${limit}`),
+  markNotificationRead: (notificationId: string) =>
+    requestJson<NotificationItem>(`/api/backend/notifications/${notificationId}/read`, {
+      method: "PATCH",
+    }),
+  markAllNotificationsRead: () =>
+    requestJson<NotificationReadAllResponse>("/api/backend/notifications/read-all", {
+      method: "POST",
+    }),
+  dismissNotification: (notificationId: string) =>
+    requestJson<{ message: string }>(`/api/backend/notifications/${notificationId}`, {
+      method: "DELETE",
+    }),
+  getNotificationPreferences: () =>
+    requestJson<NotificationPreferences>("/api/backend/notifications/preferences"),
+  updateNotificationPreferences: (payload: Partial<NotificationPreferences>) =>
+    requestJson<NotificationPreferences>("/api/backend/notifications/preferences", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
 };

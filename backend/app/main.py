@@ -33,6 +33,12 @@ def _sync_dev_sqlite_schema() -> None:
             "preferred_meal_times_json": "JSON NOT NULL DEFAULT '[]'",
             "food_sources_json": "JSON NOT NULL DEFAULT '[]'",
         },
+        "notifications": {
+            "dedupe_key": "VARCHAR(120)",
+            "action_tab": "VARCHAR(32) NOT NULL DEFAULT 'beranda'",
+            "action_label": "VARCHAR(80)",
+            "is_dismissed": "BOOLEAN NOT NULL DEFAULT 0",
+        },
     }
     with engine.begin() as conn:
         for table, columns in expected_columns.items():
@@ -57,22 +63,47 @@ def _ensure_db_bootstrapped() -> None:
     settings = get_settings()
     if settings.APP_ENV in {"development", "test"} or settings.AUTO_BOOTSTRAP_DB:
         if engine.dialect.name == "postgresql":
-            # Fast-path: if schema & seed already exist on shared Postgres, skip DDL/seeding
+            # Fast-path: single-round-trip check that schema & seed exist on shared Postgres
             try:
                 with engine.connect() as conn:
-                    has_food = conn.execute(text("SELECT 1 FROM foods LIMIT 1")).scalar()
-                    has_rule = conn.execute(
-                        text("SELECT 1 FROM nutrient_synergy_rules LIMIT 1")
-                    ).scalar()
-                    if has_food and has_rule:
+                    row = conn.execute(
+                        text(
+                            "SELECT "
+                            "EXISTS (SELECT 1 FROM foods LIMIT 1), "
+                            "EXISTS (SELECT 1 FROM nutrient_synergy_rules LIMIT 1), "
+                            "EXISTS ("
+                            "  SELECT 1 FROM information_schema.columns "
+                            "  WHERE table_schema = current_schema() "
+                            "    AND table_name = 'notifications' "
+                            "    AND column_name = 'is_dismissed'"
+                            "), "
+                            "to_regclass('user_notification_preferences') IS NOT NULL"
+                        )
+                    ).first()
+                    if row and all(bool(col) for col in row):
                         _DB_BOOTSTRAPPED = True
                         return
             except Exception:
                 pass
-            # Serialize first-time Postgres bootstrap using PgBouncer-safe transaction advisory lock
+            # Serialize first-time / incremental Postgres bootstrap using PgBouncer-safe advisory lock
             with engine.begin() as lock_conn:
                 lock_conn.execute(text(f"SELECT pg_advisory_xact_lock({_PG_BOOTSTRAP_LOCK_KEY})"))
                 Base.metadata.create_all(bind=lock_conn)
+                lock_conn.execute(
+                    text(
+                        "ALTER TABLE notifications "
+                        "ADD COLUMN IF NOT EXISTS dedupe_key VARCHAR(120), "
+                        "ADD COLUMN IF NOT EXISTS action_tab VARCHAR(32) NOT NULL DEFAULT 'beranda', "
+                        "ADD COLUMN IF NOT EXISTS action_label VARCHAR(80), "
+                        "ADD COLUMN IF NOT EXISTS is_dismissed BOOLEAN NOT NULL DEFAULT FALSE"
+                    )
+                )
+                lock_conn.execute(
+                    text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_notifications_user_dedupe "
+                        "ON notifications (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL"
+                    )
+                )
             with SessionLocal() as db:
                 try:
                     seed_food_catalog(db)

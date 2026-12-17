@@ -484,3 +484,36 @@ export interface DislikeAlternativeResponse {
   focus_nutrients: string[];
   alternatives: RecommendedFoodOut[];
 }
+
+export interface NotificationPreferences {
+  enabled: boolean;
+  meal_reminders: boolean;
+  nutrition_tips: boolean;
+  mood_reminders: boolean;
+  quest_reminders: boolean;
+  budget_reminders: boolean;
+}
+
+export interface NotificationItem {
+  id: string;
+  channel: string;
+  category: string;
+  title: string;
+  body: string;
+  action_tab: string;
+  action_label: string | null;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  unread_count: number;
+  preferences: NotificationPreferences;
+}
+
+export interface NotificationReadAllResponse {
+  updated_count: number;
+  unread_count: number;
+}

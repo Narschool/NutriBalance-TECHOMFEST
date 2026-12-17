@@ -9,6 +9,7 @@ from app.modules.food_journal.router import router as meals_router
 from app.modules.food_recognition.router import router as scans_router
 from app.modules.meal_planner.router import router as meal_plans_router
 from app.modules.meal_planner.router import shopping_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.nutrition.router import router as nutrition_router
 from app.modules.profiles.router import router as profile_router
 from app.modules.progress.router import router as progress_router
@@ -28,3 +29,4 @@ api_v1_router.include_router(shopping_router)
 api_v1_router.include_router(stress_router)
 api_v1_router.include_router(budget_router)
 api_v1_router.include_router(progress_router)
+api_v1_router.include_router(notifications_router)

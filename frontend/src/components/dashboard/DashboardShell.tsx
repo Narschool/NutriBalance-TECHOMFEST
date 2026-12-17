@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Apple,
-  Bell,
   BookOpen,
   Camera,
   Home,
@@ -18,6 +17,8 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import type { NotificationItem, NotificationPreferences } from "@/lib/types";
+import { NotificationMenu } from "./NotificationMenu";
 
 export type DashboardTab =
   | "beranda"
@@ -52,6 +53,15 @@ interface DashboardShellProps {
   mode: "backend" | "offline_demo" | "guest";
   sproutCount: number;
   onLogout: () => void;
+  notifications: NotificationItem[];
+  unreadNotificationCount: number;
+  notificationPreferences: NotificationPreferences;
+  notificationsLoading: boolean;
+  onOpenNotifications: () => void;
+  onSelectNotification: (item: NotificationItem) => void;
+  onMarkAllNotificationsRead: () => void | Promise<void>;
+  onDismissNotification: (id: string) => void | Promise<void>;
+  onUpdateNotificationPreferences: (patch: Partial<NotificationPreferences>) => void | Promise<void>;
   children: React.ReactNode;
 }
 
@@ -62,9 +72,28 @@ export function DashboardShell({
   mode,
   sproutCount,
   onLogout,
+  notifications,
+  unreadNotificationCount,
+  notificationPreferences,
+  notificationsLoading,
+  onOpenNotifications,
+  onSelectNotification,
+  onMarkAllNotificationsRead,
+  onDismissNotification,
+  onUpdateNotificationPreferences,
   children,
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const handleToggleNotifications = () => {
+    setMobileMenuOpen(false);
+    setNotifOpen((prev) => {
+      const next = !prev;
+      if (next) onOpenNotifications();
+      return next;
+    });
+  };
   const currentNav =
     DASHBOARD_NAV.find((n) =>
       n.id === "progres" ? activeTab === "progres" || activeTab === "biaya" : n.id === activeTab
@@ -146,42 +175,63 @@ export function DashboardShell({
       {/* Main Area */}
       <div className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-10">
         {/* Mobile Top Bar */}
-        <header className="lg:hidden sticky top-0 z-20 flex items-center justify-between bg-white border-b border-[#D7E6DC] px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
+        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 bg-white border-b border-[#D7E6DC] px-4 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
+              onClick={() => {
+                setNotifOpen(false);
+                setMobileMenuOpen(true);
+              }}
               aria-label="Buka menu navigasi"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D7E6DC] bg-[#E5F0E6] text-[#365B48] font-display font-bold text-sm"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D7E6DC] bg-[#E5F0E6] text-[#365B48] font-display font-bold text-sm"
             >
               {firstName.slice(0, 1).toUpperCase()}
             </button>
-            <div>
-              <p className="font-display text-base font-semibold text-[#26372F]">
+            <div className="min-w-0">
+              <p className="font-display text-base font-semibold text-[#26372F] truncate">
                 Selamat pagi, {firstName}!
               </p>
-              <p className="text-xs text-[#53625A]">
-                Target AKG 2019 • {mode === "backend" ? "Terhubung API" : "Mode Pratinjau"}
+              <p className="text-xs text-[#53625A] truncate">
+                Target AKG 2019 • {mode === "backend" ? "Ringkasan Harian" : "Mode Pratinjau"}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Pengaturan dan menu"
-            className={`flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] transition-all active:scale-95 ${
-              mobileMenuOpen
-                ? "border-[#365B48] bg-[#E5F0E6] text-[#365B48] shadow-xs"
-                : "border-[#D7E6DC] bg-white text-[#26372F] hover:border-[#365B48] hover:bg-[#E5F0E6]/70 active:border-[#365B48] active:bg-[#E5F0E6]"
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <NotificationMenu
+              open={notifOpen}
+              onToggle={handleToggleNotifications}
+              onClose={() => setNotifOpen(false)}
+              items={notifications}
+              unreadCount={unreadNotificationCount}
+              preferences={notificationPreferences}
+              loading={notificationsLoading}
+              onSelectItem={onSelectNotification}
+              onMarkAllRead={onMarkAllNotificationsRead}
+              onDismissItem={onDismissNotification}
+              onUpdatePreferences={onUpdateNotificationPreferences}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen(false);
+                setMobileMenuOpen(true);
+              }}
+              aria-label="Pengaturan dan menu"
+              className={`flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] transition-all active:scale-95 ${
+                mobileMenuOpen
+                  ? "border-[#365B48] bg-[#E5F0E6] text-[#365B48] shadow-xs"
+                  : "border-[#D7E6DC] bg-white text-[#26372F] hover:border-[#365B48] hover:bg-[#E5F0E6]/70 active:border-[#365B48] active:bg-[#E5F0E6]"
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
+          </div>
         </header>
 
         {/* Desktop Top Bar */}
-        <header className="hidden lg:flex items-center justify-between bg-white border-b border-[#D7E6DC] px-8 py-4">
+        <header className="hidden lg:flex relative z-30 items-center justify-between bg-white border-b border-[#D7E6DC] px-8 py-4">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-1.5 text-xs text-[#53625A]">
               <span className="text-[#26372F]">Beranda</span>
@@ -196,11 +246,7 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {mode === "backend" ? (
-              <span className="rounded-full px-3 py-1 text-[11px] font-semibold bg-[#E5F0E6] text-[#365B48]">
-                Backend FastAPI Aktif
-              </span>
-            ) : (
+            {mode !== "backend" && (
               <Link
                 href="/login"
                 className="rounded-full px-3 py-1 text-[11px] font-semibold bg-[#F1C98B]/60 text-[#281900] hover:bg-[#F1C98B]"
@@ -208,14 +254,19 @@ export function DashboardShell({
                 Mode Demo Offline • Masuk Akun
               </Link>
             )}
-            <button
-              type="button"
-              onClick={() => onTabChange("tenang")}
-              aria-label="Notifikasi dukungan"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D7E6DC] text-[#26372F] hover:bg-[#F8FAF7] cursor-pointer"
-            >
-              <Bell className="h-4 w-4" />
-            </button>
+            <NotificationMenu
+              open={notifOpen}
+              onToggle={handleToggleNotifications}
+              onClose={() => setNotifOpen(false)}
+              items={notifications}
+              unreadCount={unreadNotificationCount}
+              preferences={notificationPreferences}
+              loading={notificationsLoading}
+              onSelectItem={onSelectNotification}
+              onMarkAllRead={onMarkAllNotificationsRead}
+              onDismissItem={onDismissNotification}
+              onUpdatePreferences={onUpdateNotificationPreferences}
+            />
             <button
               type="button"
               onClick={() => onTabChange("profil")}

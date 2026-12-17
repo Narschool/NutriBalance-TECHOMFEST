@@ -446,6 +446,72 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(after.status_code, 200)
         self.assertNotIn(disliked_id, [a["food_id"] for a in after.json()["items"]])
 
+    def test_notifications_lifecycle_dedupe_preferences_and_bola(self) -> None:
+        user_a = self._register_and_auth("notif_a@kampus.ac.id")
+        user_b = self._register_and_auth("notif_b@kampus.ac.id")
+        headers_a = user_a["headers"]
+        headers_b = user_b["headers"]
+
+        # Initial fetch creates contextual daily notifications
+        first = self.client.get("/api/v1/notifications", headers=headers_a)
+        self.assertEqual(first.status_code, 200, first.text)
+        data1 = first.json()
+        self.assertGreaterEqual(len(data1["items"]), 3)
+        self.assertEqual(data1["unread_count"], len(data1["items"]))
+        self.assertTrue(data1["preferences"]["enabled"])
+
+        # Repeated fetch must not duplicate daily notifications
+        second = self.client.get("/api/v1/notifications", headers=headers_a)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(second.json()["items"]), len(data1["items"]))
+
+        first_id = data1["items"][0]["id"]
+        second_id = data1["items"][1]["id"]
+
+        # BOLA check: user B cannot mark read or dismiss user A's notification
+        self.assertEqual(
+            self.client.patch(f"/api/v1/notifications/{first_id}/read", headers=headers_b).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/v1/notifications/{first_id}", headers=headers_b).status_code,
+            404,
+        )
+
+        # Mark one notification as read
+        marked = self.client.patch(f"/api/v1/notifications/{first_id}/read", headers=headers_a)
+        self.assertEqual(marked.status_code, 200, marked.text)
+        self.assertTrue(marked.json()["is_read"])
+
+        # Dismiss second notification and ensure it stays dismissed on subsequent sync
+        dismissed = self.client.delete(f"/api/v1/notifications/{second_id}", headers=headers_a)
+        self.assertEqual(dismissed.status_code, 200, dismissed.text)
+
+        after_dismiss = self.client.get("/api/v1/notifications", headers=headers_a).json()
+        remaining_ids = [item["id"] for item in after_dismiss["items"]]
+        self.assertNotIn(second_id, remaining_ids)
+        self.assertEqual(after_dismiss["unread_count"], len(data1["items"]) - 2)
+
+        # Mark all remaining as read
+        read_all = self.client.post("/api/v1/notifications/read-all", headers=headers_a)
+        self.assertEqual(read_all.status_code, 200, read_all.text)
+        self.assertEqual(read_all.json()["unread_count"], 0)
+
+        # Update preferences for user B before their first fetch (disabled -> no generated alerts)
+        pref_put = self.client.put(
+            "/api/v1/notifications/preferences",
+            headers=headers_b,
+            json={"enabled": False, "mood_reminders": False},
+        )
+        self.assertEqual(pref_put.status_code, 200, pref_put.text)
+        self.assertFalse(pref_put.json()["enabled"])
+        self.assertFalse(pref_put.json()["mood_reminders"])
+        self.assertTrue(pref_put.json()["meal_reminders"])
+
+        b_list = self.client.get("/api/v1/notifications", headers=headers_b).json()
+        self.assertEqual(b_list["items"], [])
+        self.assertEqual(b_list["unread_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
