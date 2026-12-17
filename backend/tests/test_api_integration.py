@@ -602,6 +602,97 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertNotIn("breakfast", slots5)
         self.assertEqual([i["food_id"] for i in slots5["lunch"]], [f3])
 
+    def test_stress_checkin_llm_meals_grounded_allergen_safe_and_private(self) -> None:
+        from unittest.mock import patch
+
+        from app.ai.schemas.explanation import (
+            StressExplanationOutput,
+            StressMealIngredientItem,
+            StressMealSuggestionItem,
+        )
+
+        auth = self._register_and_auth("stress_llm@kampus.ac.id")
+        headers = auth["headers"]
+
+        # Register egg allergy so any LLM suggestion mentioning telur MUST be dropped
+        self.client.put(
+            "/api/v1/profile",
+            headers=headers,
+            json={"allergies": [{"allergen_code": "telur", "allergen_name": "Telur"}]},
+        )
+
+        captured_contexts = []
+
+        def fake_llm(ctx):
+            captured_contexts.append(ctx)
+            return StressExplanationOutput(
+                explanation_text="Saat cemas dan lelah, pilih menu hangat yang lembut dan praktis.",
+                used_llm=True,
+                meal_suggestions=[
+                    StressMealSuggestionItem(
+                        title="Telur Ceplok & Nasi",
+                        rationale="Cepat dibuat saat sibuk.",
+                        match_tag="Cepat",
+                        prep_minutes=5,
+                        ingredients=[
+                            StressMealIngredientItem(name="Telur Ceplok", grams=60),
+                            StressMealIngredientItem(name="Nasi Putih", grams=150),
+                        ],
+                    ),
+                    StressMealSuggestionItem(
+                        title="Nasi Putih & Bayam Rebus Hangat",
+                        rationale="Hangat, lembut di perut, dan cocok saat stres tinggi 5/5.",
+                        match_tag="Hangat & Lembut",
+                        prep_minutes=10,
+                        ingredients=[
+                            StressMealIngredientItem(name="Nasi Putih", grams=150),
+                            StressMealIngredientItem(name="Bayam Rebus", grams=100),
+                        ],
+                    ),
+                ],
+            )
+
+        secret_note = "Rahasia pribadi mahasiswa XYZ-999"
+        with patch(
+            "app.modules.stress_support.service.generate_stress_explanation",
+            side_effect=fake_llm,
+        ):
+            resp = self.client.post(
+                "/api/v1/stress/checkins",
+                headers=headers,
+                json={
+                    "mood_state": "anxious",
+                    "stress_level": 5,
+                    "academic_workload": 5,
+                    "energy_level": 2,
+                    "optional_note": secret_note,
+                },
+            )
+        self.assertEqual(resp.status_code, 201, resp.text)
+        data = resp.json()
+        support = data["support"]
+        self.assertTrue(support["llm_explanation_used"])
+
+        # Private note must never enter the LLM prompt context
+        self.assertEqual(len(captured_contexts), 1)
+        self.assertNotIn(secret_note, captured_contexts[0].model_dump_json())
+        self.assertGreater(len(captured_contexts[0].candidate_foods), 0)
+        self.assertTrue(
+            all("telur" not in line.lower() for line in captured_contexts[0].candidate_foods)
+        )
+
+        meals = support["gentle_meal_suggestions"]
+        self.assertGreaterEqual(len(meals), 1)
+        # Allergic egg dish must have been filtered out
+        self.assertTrue(all("telur" not in m["suggestion"].lower() for m in meals))
+        llm_meal = next((m for m in meals if m.get("generated_by_llm")), None)
+        self.assertIsNotNone(llm_meal)
+        self.assertEqual(llm_meal["match_tag"], "Hangat & Lembut")
+        self.assertGreater(llm_meal["estimated_cost_idr"], 0)
+        self.assertGreater(llm_meal["estimated_kcal"], 0)
+        self.assertGreaterEqual(len(llm_meal["ingredients"]), 1)
+        self.assertIn("food_id", llm_meal["ingredients"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

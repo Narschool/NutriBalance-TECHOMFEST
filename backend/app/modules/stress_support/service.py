@@ -6,14 +6,32 @@ try:
     from datetime import UTC
 except ImportError:  # pragma: no cover - Python < 3.11 fallback
     from datetime import timezone as UTC
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.pipelines.stress_explanation import generate_stress_explanation
-from app.ai.schemas.explanation import StressExplanationInput
+from app.ai.schemas.explanation import (
+    StressExplanationInput,
+    StressExplanationOutput,
+    StressMealSuggestionItem,
+)
 from app.core.exceptions import NotFoundError
+from app.database.base import utcnow
+from app.modules.akg.models import AKGTarget
+from app.modules.food_catalog.models import Food
+from app.modules.food_catalog.repository import FoodCatalogRepository
+from app.modules.food_journal.models import Meal, MealItem
+from app.modules.nutrition.models import DailyNutritionSummary
+from app.modules.profiles.models import (
+    DietaryPreference,
+    DislikedFood,
+    FoodAllergy,
+    UserBudget,
+    UserProfile,
+)
 from app.modules.stress_support.models import (
     BreathingSession,
     MoodCheckin,
@@ -129,6 +147,371 @@ class StressSupportService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def _resolve_local_time_context(
+        self, tz_name: str | None, meals_count: int
+    ) -> tuple[datetime, str, str]:
+        fallback_tz = timezone(timedelta(hours=7))
+        try:
+            tz = ZoneInfo(tz_name) if tz_name else fallback_tz
+        except Exception:
+            tz = fallback_tz
+        local_now = utcnow().astimezone(tz)
+        hour = local_now.hour
+        if 5 <= hour < 10:
+            return local_now, "pagi", "breakfast"
+        if 10 <= hour < 15:
+            return local_now, "siang", "lunch"
+        if 15 <= hour < 18:
+            return local_now, "sore", "dinner" if meals_count == 0 else "snack"
+        if 18 <= hour < 22:
+            return local_now, "malam", "dinner"
+        return local_now, "larut malam", "snack"
+
+    def _load_safe_catalog_and_context(
+        self,
+        *,
+        user_id: uuid.UUID,
+        rule_out,
+        mood_state: str,
+        stress_level: int,
+        academic_workload: int,
+        energy_level: int | None,
+    ) -> tuple[
+        StressExplanationInput,
+        list[Food],
+        dict[uuid.UUID, float | None],
+        set[str],
+        set[str],
+    ]:
+        profile = self.db.scalar(select(UserProfile).where(UserProfile.user_id == user_id))
+        allergies_rows = list(
+            self.db.scalars(select(FoodAllergy).where(FoodAllergy.user_id == user_id)).all()
+        )
+        disliked_rows = list(
+            self.db.scalars(select(DislikedFood).where(DislikedFood.user_id == user_id)).all()
+        )
+        pref_codes = list(
+            self.db.scalars(
+                select(DietaryPreference.preference_code).where(
+                    DietaryPreference.user_id == user_id
+                )
+            ).all()
+        )
+        active_budget = self.db.scalar(
+            select(UserBudget.daily_budget)
+            .where(
+                UserBudget.user_id == user_id,
+                UserBudget.is_active.is_(True),
+                UserBudget.daily_budget.is_not(None),
+                UserBudget.daily_budget > 0,
+            )
+            .order_by(UserBudget.effective_from.desc(), UserBudget.created_at.desc())
+            .limit(1)
+        )
+
+        # Resolve local date and today's logged meal names
+        tz_name = profile.timezone if profile else "Asia/Jakarta"
+        approx_now, _, _ = self._resolve_local_time_context(tz_name, 0)
+        today = approx_now.date()
+
+        today_meal_ids = list(
+            self.db.scalars(
+                select(Meal.id).where(
+                    Meal.user_id == user_id,
+                    Meal.consumed_date == today,
+                    Meal.is_deleted.is_(False),
+                )
+            ).all()
+        )
+        meals_logged_names: list[str] = []
+        if today_meal_ids:
+            today_food_ids = list(
+                self.db.scalars(
+                    select(MealItem.food_id).where(MealItem.meal_id.in_(today_meal_ids))
+                ).all()
+            )
+            if today_food_ids:
+                meals_logged_names = list(
+                    dict.fromkeys(
+                        self.db.scalars(
+                            select(Food.name_id).where(Food.id.in_(set(today_food_ids)))
+                        ).all()
+                    )
+                )
+
+        _, time_of_day, suggested_meal_type = self._resolve_local_time_context(
+            tz_name, len(today_meal_ids)
+        )
+
+        # Remaining daily energy target
+        remaining_kcal: int | None = None
+        akg_targets = self.db.scalar(
+            select(AKGTarget.targets_json)
+            .where(AKGTarget.user_id == user_id, AKGTarget.is_current.is_(True))
+            .order_by(AKGTarget.calculated_at.desc())
+            .limit(1)
+        )
+        summary_totals = self.db.scalar(
+            select(DailyNutritionSummary.totals_json).where(
+                DailyNutritionSummary.user_id == user_id,
+                DailyNutritionSummary.summary_date == today,
+            )
+        )
+        if akg_targets and akg_targets.get("energy_kcal"):
+            target_e = float(akg_targets["energy_kcal"])
+            consumed_e = float((summary_totals or {}).get("energy_kcal") or 0.0)
+            remaining_kcal = max(0, round(target_e - consumed_e))
+
+        allergen_codes = {a.allergen_code.lower().strip() for a in allergies_rows if a.allergen_code}
+        allergen_names = [a.allergen_name.strip() for a in allergies_rows if a.allergen_name]
+        allergen_tokens = allergen_codes | {n.lower() for n in allergen_names}
+        disliked_ids = {d.food_id for d in disliked_rows if d.food_id is not None}
+        disliked_keywords = {d.keyword.lower().strip() for d in disliked_rows if d.keyword}
+
+        catalog = FoodCatalogRepository(self.db)
+        all_foods, _ = catalog.search_foods(None, None, limit=150, offset=0)
+        safe_foods: list[Food] = []
+        for f in all_foods:
+            if f.id in disliked_ids:
+                continue
+            name_low = f.name_id.lower()
+            tags_low = {str(t).lower().strip() for t in (f.allergen_tags_json or [])}
+            if tags_low & allergen_tokens:
+                continue
+            if any(tok and tok in name_low for tok in allergen_tokens):
+                continue
+            if any(kw and kw in name_low for kw in disliked_keywords):
+                continue
+            safe_foods.append(f)
+
+        kcal_map_raw = (
+            catalog.get_bulk_nutrients_per_100g([f.id for f in safe_foods], ("energy_kcal",))
+            if safe_foods
+            else {}
+        )
+        kcal_by_id: dict[uuid.UUID, float | None] = {
+            fid: vals.get("energy_kcal") for fid, vals in kcal_map_raw.items()
+        }
+
+        # Pick up to 40 diverse safe foods across categories for concise LLM prompt
+        by_cat: dict[uuid.UUID, list[Food]] = {}
+        for f in safe_foods:
+            by_cat.setdefault(f.category_id, []).append(f)
+        diverse: list[Food] = []
+        cat_lists = list(by_cat.values())
+        idx = 0
+        while len(diverse) < 40 and cat_lists:
+            progressed = False
+            for cl in cat_lists:
+                if idx < len(cl) and len(diverse) < 40:
+                    diverse.append(cl[idx])
+                    progressed = True
+            if not progressed:
+                break
+            idx += 1
+
+        candidate_lines = [
+            f"{f.name_id} ({round(kcal_by_id[f.id])} kkal"
+            + (f", Rp{round(f.estimated_price_idr_per_100g)}/100g" if f.estimated_price_idr_per_100g else "")
+            + (f", {f.typical_prep_minutes} mnt" if f.typical_prep_minutes else "")
+            + ")"
+            if kcal_by_id.get(f.id) is not None
+            else f"{f.name_id}"
+            for f in diverse
+        ]
+
+        # Never send personal optional_note to external LLM (UU PDP privacy)
+        llm_input = StressExplanationInput(
+            rule_code=rule_out.rule_code,
+            mood_state=mood_state,
+            stress_level=stress_level,
+            academic_workload=academic_workload,
+            energy_level=energy_level,
+            time_of_day=time_of_day,
+            suggested_meal_type=suggested_meal_type,
+            daily_budget_idr=round(float(active_budget)) if active_budget else None,
+            remaining_energy_kcal=remaining_kcal,
+            meals_logged_today=meals_logged_names[:8],
+            cooking_availability=profile.cooking_availability if profile else None,
+            max_cooking_minutes=profile.max_cooking_minutes if profile else None,
+            allergies=allergen_names or list(allergen_codes),
+            disliked_foods=list(disliked_keywords),
+            dietary_preferences=pref_codes,
+            candidate_foods=candidate_lines,
+            base_validation_message=rule_out.validation_message,
+            supportive_actions=rule_out.supportive_actions,
+        )
+        return llm_input, safe_foods, kcal_by_id, allergen_tokens, disliked_keywords
+
+    def _match_safe_food(self, name: str, safe_foods: list[Food]) -> Food | None:
+        needle = name.strip().lower()
+        if not needle or not safe_foods:
+            return None
+        for f in safe_foods:
+            if f.name_id.lower().strip() == needle:
+                return f
+        for f in safe_foods:
+            low = f.name_id.lower()
+            if needle in low or low in needle:
+                return f
+        needle_tokens = {t for t in needle.replace("+", " ").replace(",", " ").split() if len(t) >= 3}
+        if not needle_tokens:
+            return None
+        best_food: Food | None = None
+        best_score = 0.0
+        for f in safe_foods:
+            ftoks = {t for t in f.name_id.lower().split() if len(t) >= 3}
+            if not ftoks:
+                continue
+            score = len(needle_tokens & ftoks) / max(len(needle_tokens), len(ftoks))
+            if score > best_score:
+                best_score = score
+                best_food = f
+        return best_food if best_score >= 0.4 else None
+
+    def _ground_stress_meals(
+        self,
+        *,
+        llm_output: StressExplanationOutput,
+        rule_meals: list[dict],
+        suggested_meal_type: str,
+        safe_foods: list[Food],
+        kcal_by_id: dict[uuid.UUID, float | None],
+        allergen_tokens: set[str],
+        disliked_keywords: set[str],
+    ) -> list[dict]:
+        def violates_safety(text: str) -> bool:
+            low = text.lower()
+            return any(tok and tok in low for tok in allergen_tokens) or any(
+                kw and kw in low for kw in disliked_keywords
+            )
+
+        def ground_one(
+            *,
+            title: str,
+            rationale: str,
+            match_tag: str,
+            prep_minutes: int,
+            raw_ingredients: list[tuple[str, float]],
+            from_llm: bool,
+        ) -> dict | None:
+            if violates_safety(title):
+                return None
+            matched_ings: list[dict] = []
+            seen_ids: set[uuid.UUID] = set()
+            total_kcal = 0.0
+            total_cost = 0.0
+            has_kcal = False
+            for iname, grams in raw_ingredients:
+                if violates_safety(iname):
+                    continue
+                food = self._match_safe_food(iname, safe_foods)
+                if food is None or food.id in seen_ids:
+                    continue
+                seen_ids.add(food.id)
+                g = max(10.0, min(1000.0, float(grams)))
+                ratio = g / 100.0
+                kcal_100 = kcal_by_id.get(food.id)
+                if kcal_100 is not None:
+                    total_kcal += float(kcal_100) * ratio
+                    has_kcal = True
+                price_100 = (
+                    float(food.estimated_price_idr_per_100g)
+                    if food.estimated_price_idr_per_100g is not None
+                    else 3000.0
+                )
+                total_cost += price_100 * ratio
+                matched_ings.append(
+                    {
+                        "food_id": str(food.id),
+                        "name": food.name_id,
+                        "grams": round(g),
+                    }
+                )
+            if not matched_ings and from_llm:
+                # Try matching the dish title itself if LLM wrote a single-item dish
+                single = self._match_safe_food(title, safe_foods)
+                if single is not None:
+                    g = 150.0
+                    kcal_100 = kcal_by_id.get(single.id)
+                    if kcal_100 is not None:
+                        total_kcal = float(kcal_100) * 1.5
+                        has_kcal = True
+                    price_100 = float(single.estimated_price_idr_per_100g or 3000.0)
+                    total_cost = price_100 * 1.5
+                    matched_ings.append({"food_id": str(single.id), "name": single.name_id, "grams": 150})
+                else:
+                    return None
+            if not matched_ings:
+                return None
+            return {
+                "suggestion": title,
+                "rationale": rationale,
+                "match_tag": match_tag,
+                "prep_minutes": max(1, min(90, int(prep_minutes))),
+                "estimated_kcal": round(total_kcal) if has_kcal else None,
+                "estimated_cost_idr": round(total_cost),
+                "meal_type": suggested_meal_type,
+                "ingredients": matched_ings,
+                "generated_by_llm": from_llm,
+            }
+
+        grounded: list[dict] = []
+        seen_titles: set[str] = set()
+        if llm_output.used_llm and llm_output.meal_suggestions:
+            for item in llm_output.meal_suggestions:
+                if not isinstance(item, StressMealSuggestionItem):
+                    continue
+                g = ground_one(
+                    title=item.title,
+                    rationale=item.rationale,
+                    match_tag=item.match_tag,
+                    prep_minutes=item.prep_minutes,
+                    raw_ingredients=[(ing.name, ing.grams) for ing in item.ingredients],
+                    from_llm=True,
+                )
+                if g and g["suggestion"].lower() not in seen_titles:
+                    seen_titles.add(g["suggestion"].lower())
+                    grounded.append(g)
+                if len(grounded) >= 3:
+                    return grounded
+
+        # Deterministic safe fallback (fills remaining slots if LLM is offline or filtered out)
+        for rm in rule_meals:
+            raw_ings = [
+                (str(x.get("name", "")), float(x.get("grams", 100)))
+                for x in (rm.get("ingredients") or [])
+                if isinstance(x, dict)
+            ]
+            g = ground_one(
+                title=str(rm.get("suggestion", "Menu Nyaman")),
+                rationale=str(rm.get("rationale", "Pilihan praktis dan ramah kantong.")),
+                match_tag=str(rm.get("match_tag", "Menu Nyaman")),
+                prep_minutes=int(rm.get("prep_minutes", 10)),
+                raw_ingredients=raw_ings,
+                from_llm=False,
+            )
+            if g and g["suggestion"].lower() not in seen_titles:
+                seen_titles.add(g["suggestion"].lower())
+                grounded.append(g)
+            if len(grounded) >= 3:
+                return grounded
+
+        # Last-resort safe single pick from catalog if user excluded all rule foods
+        if not grounded and safe_foods:
+            pick = safe_foods[0]
+            g = ground_one(
+                title=pick.name_id,
+                rationale="Pilihan aman dari katalog TKPI 2020 yang bebas alergen dan sesuai profilmu.",
+                match_tag="Aman & Praktis",
+                prep_minutes=int(pick.typical_prep_minutes or 10),
+                raw_ingredients=[(pick.name_id, 150.0)],
+                from_llm=False,
+            )
+            if g:
+                grounded.append(g)
+        return grounded
+
     def create_checkin(self, user_id: uuid.UUID, payload: MoodCheckinCreateRequest) -> MoodCheckinResponse:
         rule_out = evaluate_stress_support_rules(
             mood_state=payload.mood_state,
@@ -150,16 +533,25 @@ class StressSupportService:
         self.db.add(checkin)
         self.db.flush()
 
-        # Never send personal optional_note to external LLM
-        exp = generate_stress_explanation(
-            StressExplanationInput(
-                rule_code=rule_out.rule_code,
+        llm_input, safe_foods, kcal_by_id, allergen_tokens, disliked_keywords = (
+            self._load_safe_catalog_and_context(
+                user_id=user_id,
+                rule_out=rule_out,
                 mood_state=payload.mood_state,
                 stress_level=payload.stress_level,
                 academic_workload=payload.academic_workload,
-                base_validation_message=rule_out.validation_message,
-                supportive_actions=rule_out.supportive_actions,
+                energy_level=payload.energy_level,
             )
+        )
+        exp = generate_stress_explanation(llm_input)
+        grounded_meals = self._ground_stress_meals(
+            llm_output=exp,
+            rule_meals=rule_out.gentle_meal_suggestions,
+            suggested_meal_type=llm_input.suggested_meal_type,
+            safe_foods=safe_foods,
+            kcal_by_id=kcal_by_id,
+            allergen_tokens=allergen_tokens,
+            disliked_keywords=disliked_keywords,
         )
 
         rec = StressSupportRecommendation(
@@ -169,7 +561,7 @@ class StressSupportService:
             rule_version=rule_out.rule_version,
             validation_message=exp.explanation_text,
             supportive_actions_json=rule_out.supportive_actions,
-            gentle_meal_suggestions_json=rule_out.gentle_meal_suggestions,
+            gentle_meal_suggestions_json=grounded_meals,
             safety_escalation_json=rule_out.safety_escalation,
             llm_explanation_used=exp.used_llm,
         )
@@ -231,15 +623,25 @@ class StressSupportService:
         )
         checkin.safety_flag_triggered = rule_out.safety_flag_triggered
 
-        exp = generate_stress_explanation(
-            StressExplanationInput(
-                rule_code=rule_out.rule_code,
+        llm_input, safe_foods, kcal_by_id, allergen_tokens, disliked_keywords = (
+            self._load_safe_catalog_and_context(
+                user_id=user_id,
+                rule_out=rule_out,
                 mood_state=checkin.mood_state,
                 stress_level=checkin.stress_level,
                 academic_workload=checkin.academic_workload,
-                base_validation_message=rule_out.validation_message,
-                supportive_actions=rule_out.supportive_actions,
+                energy_level=checkin.energy_level,
             )
+        )
+        exp = generate_stress_explanation(llm_input)
+        grounded_meals = self._ground_stress_meals(
+            llm_output=exp,
+            rule_meals=rule_out.gentle_meal_suggestions,
+            suggested_meal_type=llm_input.suggested_meal_type,
+            safe_foods=safe_foods,
+            kcal_by_id=kcal_by_id,
+            allergen_tokens=allergen_tokens,
+            disliked_keywords=disliked_keywords,
         )
 
         rec = self.db.scalar(
@@ -256,7 +658,7 @@ class StressSupportService:
                 rule_version=rule_out.rule_version,
                 validation_message=exp.explanation_text,
                 supportive_actions_json=rule_out.supportive_actions,
-                gentle_meal_suggestions_json=rule_out.gentle_meal_suggestions,
+                gentle_meal_suggestions_json=grounded_meals,
                 safety_escalation_json=rule_out.safety_escalation,
                 llm_explanation_used=exp.used_llm,
             )
@@ -266,7 +668,7 @@ class StressSupportService:
             rec.rule_version = rule_out.rule_version
             rec.validation_message = exp.explanation_text
             rec.supportive_actions_json = rule_out.supportive_actions
-            rec.gentle_meal_suggestions_json = rule_out.gentle_meal_suggestions
+            rec.gentle_meal_suggestions_json = grounded_meals
             rec.safety_escalation_json = rule_out.safety_escalation
             rec.llm_explanation_used = exp.used_llm
 

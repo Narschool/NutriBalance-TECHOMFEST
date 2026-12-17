@@ -97,74 +97,141 @@ def evaluate_stress_support_rules(
     if high_stress and high_workload:
         rule_code = "HIGH_STRESS_HIGH_WORKLOAD"
         validation = (
-            "Carrying heavy academic deadlines alongside high stress is genuinely exhausting. "
-            "Taking a brief pause to steady your breathing and eat something simple can help you reset."
+            "Menjalani deadline kuliah yang padat bersamaan dengan stres tinggi memang melelahkan. "
+            "Mengambil jeda sebentar untuk menenangkan napas dan makan sesuatu yang hangat serta "
+            "sederhana bisa membantumu mengatur ulang ritme."
         )
         actions = [
-            "Try a 90-second physiological sigh or 2-minute box breathing session before returning to tasks.",
-            "Break the next assignment into one 15-minute micro-step instead of looking at the whole backlog.",
-            "Drink a glass of water and step away from your screen for 5 minutes.",
+            "Coba jeda napas physiological sigh 90 detik atau box breathing 2 menit sebelum lanjut mengerjakan tugas.",
+            "Pecah tugas berikutnya menjadi satu langkah kecil 15 menit agar terasa lebih ringan.",
+            "Minum segelas air putih dan istirahatkan mata dari layar selama 5 menit.",
         ]
         meals = [
             {
-                "suggestion": "Warm, low-effort balanced plate (e.g., Nasi Putih + Telur Rebus + Sayur Bayam)",
-                "rationale": "Simple, steady carbohydrates and protein without heavy cooking effort.",
+                "suggestion": "Nasi Putih Hangat, Telur Rebus & Bayam",
+                "rationale": "Karbohidrat dan protein sederhana yang mudah disiapkan tanpa banyak tenaga.",
+                "match_tag": "Hangat & Praktis",
+                "prep_minutes": 10,
+                "ingredients": [
+                    {"name": "Nasi Putih", "grams": 150},
+                    {"name": "Telur Rebus", "grams": 60},
+                    {"name": "Bayam Rebus", "grams": 100},
+                ],
             },
             {
-                "suggestion": "Pisang Ambon or Jeruk Manis as a quick study snack",
-                "rationale": "Zero-prep fruit option to stay nourished between study blocks.",
+                "suggestion": "Pisang Ambon & Jeruk Manis",
+                "rationale": "Camilan buah siap santap tanpa masak di sela jadwal kuliah yang padat.",
+                "match_tag": "Tanpa Masak",
+                "prep_minutes": 2,
+                "ingredients": [
+                    {"name": "Pisang Ambon", "grams": 100},
+                    {"name": "Jeruk Manis", "grams": 100},
+                ],
             },
         ]
         preset = BREATHING_PRESETS["physiological_sigh"]
     elif low_energy or mood_state == "tired":
         rule_code = "LOW_ENERGY_SUPPORT"
         validation = (
-            "Feeling low on energy is a signal to be gentle with your pace today. "
-            "Small, regular nourishment and rest breaks matter more than pushing harder."
+            "Energi yang sedang turun adalah sinyal untuk memelankan langkah hari ini. "
+            "Asupan hangat yang teratur dan jeda istirahat singkat jauh lebih membantu daripada "
+            "memaksakan diri."
         )
         actions = [
-            "Check when you last drank water or ate a regular meal.",
-            "Take a short stretch or gentle 10-minute break away from intense screens.",
-            "Prioritize rest tonight over perfection on low-priority tasks.",
+            "Cek kapan terakhir kali kamu minum air atau makan utama hari ini.",
+            "Lakukan peregangan ringan atau jeda 10 menit jauh dari layar.",
+            "Prioritaskan istirahat malam ini dibanding mengejar hal yang belum mendesak.",
         ]
         meals = [
             {
-                "suggestion": "Tempe + Nasi Putih + Tumis Kangkung or warm soup",
-                "rationale": "Provides steady energy and iron-rich plant options with minimal prep.",
+                "suggestion": "Nasi Putih, Tempe & Tumis Kangkung",
+                "rationale": "Memberikan energi stabil dan protein nabati ramah kantong dengan persiapan singkat.",
+                "match_tag": "Pulihkan Energi",
+                "prep_minutes": 10,
+                "ingredients": [
+                    {"name": "Nasi Putih", "grams": 150},
+                    {"name": "Tempe", "grams": 100},
+                    {"name": "Kangkung", "grams": 100},
+                ],
+            },
+            {
+                "suggestion": "Susu Kedelai Hangat & Pisang",
+                "rationale": "Ringan di perut saat terlalu lelah untuk mengunyah makanan berat.",
+                "match_tag": "Ringan & Lembut",
+                "prep_minutes": 3,
+                "ingredients": [
+                    {"name": "Susu Kedelai", "grams": 200},
+                    {"name": "Pisang", "grams": 100},
+                ],
             },
         ]
         preset = BREATHING_PRESETS["box_4_4_4_4"]
     elif mood_state == "low":
         rule_code = "LOW_MOOD_GENTLE_CARE"
         validation = (
-            "It is okay to have heavier days. Small acts of care—like eating a warm meal or "
-            "talking with a friend—can offer steady support."
+            "Wajar sekali melewati hari yang terasa lebih berat. Langkah perawatan kecil—seperti "
+            "menikmati makanan hangat atau bercerita dengan orang terdekat—bisa memberi rasa "
+            "lebih tenang."
         )
         actions = [
-            "Complete one gentle breathing cycle (4-7-8) to unwind physical tension.",
-            "Consider reaching out to a friend, family member, or campus counselor for a casual chat.",
+            "Lakukan satu sesi napas 4-7-8 yang lembut untuk meredakan ketegangan tubuh.",
+            "Pertimbangkan menghubungi teman, keluarga, atau orang yang kamu percaya untuk mengobrol santai.",
         ]
         meals = [
             {
-                "suggestion": "Simple comfort meal with protein and fruit (e.g., Dada Ayam Panggang + Nasi + Jeruk)",
-                "rationale": "Easy-to-assemble balanced nourishment when motivation is low.",
+                "suggestion": "Nasi Hangat, Ayam Panggang & Jeruk",
+                "rationale": "Menu nyaman yang seimbang dan mudah didapat saat sedang kurang bersemangat.",
+                "match_tag": "Menu Nyaman",
+                "prep_minutes": 10,
+                "ingredients": [
+                    {"name": "Nasi Putih", "grams": 150},
+                    {"name": "Ayam", "grams": 100},
+                    {"name": "Jeruk", "grams": 100},
+                ],
+            },
+            {
+                "suggestion": "Tahu Kukus & Sayur Sop Hangat",
+                "rationale": "Tekstur lembut dan kuah hangat yang menenangkan tanpa terasa berat.",
+                "match_tag": "Hangat & Lembut",
+                "prep_minutes": 10,
+                "ingredients": [
+                    {"name": "Tahu", "grams": 100},
+                    {"name": "Sayur Sop", "grams": 150},
+                ],
             },
         ]
         preset = BREATHING_PRESETS["calm_4_7_8"]
     else:
         rule_code = "STEADY_MAINTENANCE"
         validation = (
-            "Thanks for checking in with yourself today. Keeping track of stress and meals "
-            "supports steady habits across busy weeks."
+            "Terima kasih sudah meluangkan waktu mengecek kondisimu hari ini. Menjaga ritme makan "
+            "yang teratur dan jeda singkat membantu mempertahankan suasana hati yang stabil."
         )
         actions = [
-            "Keep regular meal timings during study hours.",
-            "Use a quick 2-minute box breathing break between study sessions to stay grounded.",
+            "Pertahankan jadwal makan teratur di sela jam kuliah atau aktivitasmu.",
+            "Gunakan jeda box breathing 2 menit di antara sesi belajar agar fokus tetap segar.",
         ]
         meals = [
             {
-                "suggestion": "Balanced regular meal with staple, protein, vegetable, and fruit",
-                "rationale": "Maintains steady energy across the day.",
+                "suggestion": "Nasi Merah, Ayam/Tempe & Sayur Tumis",
+                "rationale": "Kombinasi seimbang karbohidrat kompleks, protein, dan serat untuk menjaga fokus.",
+                "match_tag": "Seimbang & Segar",
+                "prep_minutes": 15,
+                "ingredients": [
+                    {"name": "Nasi Merah", "grams": 150},
+                    {"name": "Tempe", "grams": 100},
+                    {"name": "Capcay", "grams": 120},
+                ],
+            },
+            {
+                "suggestion": "Pepaya & Jambu Biji Segar",
+                "rationale": "Buah lokal kaya serat dan Vitamin C untuk menjaga kesegaran sepanjang hari.",
+                "match_tag": "Segar Harian",
+                "prep_minutes": 5,
+                "ingredients": [
+                    {"name": "Pepaya", "grams": 150},
+                    {"name": "Jambu", "grams": 100},
+                ],
             },
         ]
         preset = BREATHING_PRESETS["box_4_4_4_4"]

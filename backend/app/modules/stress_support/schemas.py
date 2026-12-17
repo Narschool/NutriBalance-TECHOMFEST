@@ -36,8 +36,8 @@ class StressSupportRecommendationOut(BaseModel):
     safety_escalation: dict | None
     llm_explanation_used: bool
     non_clinical_disclaimer: str = (
-        "Supportive wellness guidance only. "
-        "NutriBalance does not diagnose or treat medical or psychological conditions."
+        "Panduan kesejahteraan non-klinis. "
+        "NutriBalance tidak mendiagnosis atau menggantikan konsultasi medis maupun psikologis profesional."
     )
 
 

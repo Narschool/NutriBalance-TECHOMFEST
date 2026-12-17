@@ -1850,6 +1850,7 @@ export function DashboardApp() {
               onLogBreathing={handleLogBreathing}
               onCompleteQuest={handleCompleteQuest}
               onSaveComposedPlan={handleSaveComposedPlan}
+              onSyncPlannerSlot={handleSyncPlannerSlot}
               onNavigate={setActiveTab}
             />
           )}

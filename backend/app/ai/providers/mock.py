@@ -95,12 +95,26 @@ class TemplateExplanationProvider:
 
     def explain_stress_support(self, context: StressExplanationInput) -> StressExplanationOutput:
         actions = "; ".join(context.supportive_actions[:2])
+        mood_id = {
+            "happy": "senang",
+            "calm": "tenang",
+            "tired": "lelah",
+            "stressed": "tertekan",
+            "anxious": "cemas",
+            "overwhelmed": "kewalahan",
+            "low": "sedang turun",
+        }.get(context.mood_state, context.mood_state)
         text = (
-            f"{context.base_validation_message} "
-            f"When stress is {context.stress_level}/5 and workload is {context.academic_workload}/5, "
-            f"small, manageable steps help: {actions}."
+            f"Terima kasih sudah mengecek kondisimu di {context.time_of_day} hari ini. "
+            f"Saat suasana hati terasa {mood_id} (stres {context.stress_level}/5, "
+            f"beban kuliah {context.academic_workload}/5), langkah kecil yang lembut bisa membantu: "
+            f"{actions}."
         )
-        return StressExplanationOutput(explanation_text=text, used_llm=False)
+        return StressExplanationOutput(
+            explanation_text=text[:800],
+            meal_suggestions=[],
+            used_llm=False,
+        )
 
     def explain_nutrition_insight(
         self, context: NutritionInsightInput

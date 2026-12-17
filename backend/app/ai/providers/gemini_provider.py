@@ -24,6 +24,8 @@ from app.ai.schemas.explanation import (
     NutritionInsightOutput,
     StressExplanationInput,
     StressExplanationOutput,
+    StressMealIngredientItem,
+    StressMealSuggestionItem,
 )
 from app.ai.schemas.vision import RawVisionOutput
 
@@ -180,14 +182,21 @@ class GeminiExplanationProvider:
         self.model_version = model_name or DEFAULT_GEMINI_MODEL
         self.timeout_seconds = timeout_seconds
 
-    def _call_json(self, system_prompt: str, user_prompt: str) -> dict:
+    def _call_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        temperature: float = 0.3,
+        max_output_tokens: int = 700,
+    ) -> dict:
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "temperature": 0.3,
-                "maxOutputTokens": 700,
+                "temperature": temperature,
+                "maxOutputTokens": max_output_tokens,
             },
         }
         data, used_model = _post_gemini_with_fallback(
@@ -198,24 +207,148 @@ class GeminiExplanationProvider:
         )
         self.model_version = used_model
         text = _extract_gemini_text(data).strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            text = "\n".join(lines).strip()
         return json.loads(text)
 
     def explain_stress_support(self, context: StressExplanationInput) -> StressExplanationOutput:
+        mood_id = {
+            "happy": "senang",
+            "calm": "tenang",
+            "tired": "lelah",
+            "stressed": "tertekan/stres",
+            "anxious": "cemas",
+            "overwhelmed": "kewalahan",
+            "low": "rendah/murung",
+        }.get(context.mood_state, context.mood_state)
+        energy_desc = (
+            f"{context.energy_level}/5" if context.energy_level is not None else "tidak diisi"
+        )
+        budget_desc = (
+            f"Rp{context.daily_budget_idr:,}/hari"
+            if context.daily_budget_idr
+            else "hemat mahasiswa (~Rp25.000/hari)"
+        )
+        rem_kcal_desc = (
+            f"sekitar {context.remaining_energy_kcal} kkal"
+            if context.remaining_energy_kcal is not None
+            else "belum ada catatan hari ini"
+        )
+        eaten_desc = (
+            ", ".join(context.meals_logged_today[:8])
+            if context.meals_logged_today
+            else "belum ada makanan tercatat hari ini"
+        )
+        allergy_desc = ", ".join(context.allergies) if context.allergies else "tidak ada"
+        dislike_desc = ", ".join(context.disliked_foods) if context.disliked_foods else "tidak ada"
+        pref_desc = (
+            ", ".join(context.dietary_preferences) if context.dietary_preferences else "bebas"
+        )
+        cook_desc = context.cooking_availability or "sederhana"
+        if context.max_cooking_minutes:
+            cook_desc += f" (maks ~{context.max_cooking_minutes} menit)"
+        catalog_block = "\n".join(f"- {row}" for row in context.candidate_foods[:40])
+
         parsed = self._call_json(
             system_prompt=(
-                "Kamu adalah asisten pendamping kesejahteraan mahasiswa NutriBalance (non-klinis). "
-                "Jangan pernah mendiagnosis atau menyarankan obat. Kembalikan JSON: "
-                '{"explanation_text": "<2-3 kalimat suportif hangat dalam bahasa Indonesia>"}.'
+                "Kamu adalah asisten pendamping kesejahteraan & nutrisi mahasiswa NutriBalance "
+                "(non-klinis) berbahasa Indonesia yang hangat, empatik, dan praktis. "
+                "Jangan pernah mendiagnosis gangguan medis/psikologis, jangan mengklaim makanan "
+                "dapat menyembuhkan stres/cemas/depresi, dan jangan menyarankan obat. "
+                "Sesuaikan rekomendasi makanan SECARA NYATA dengan kondisi pengguna saat ini: "
+                "suasana hati, tingkat stres, beban kuliah, tingkat energi, waktu (pagi/siang/sore/malam), "
+                "sisa kalori harian, makanan yang sudah dimakan hari ini (hindari mengulang persis), "
+                "serta anggaran & kemampuan memasak. "
+                "Contoh adaptasi: saat stres/beban tinggi atau energi sangat rendah -> pilih menu "
+                "hangat, lembut, sangat praktis (<=10 menit atau beli jadi); saat cemas/malam -> "
+                "hindari menu terlalu berat/berkafein; saat senang & energi baik -> tawarkan menu "
+                "seimbang segar untuk menjaga momentum. "
+                "WAJIB pilih 3 menu BERBEDA dan gunakan NAMA BAHAN PERSIS dari daftar katalog "
+                "TKPI yang diberikan. DILARANG KERAS menyertakan alergen atau makanan tidak disukai. "
+                "Kembalikan HANYA JSON valid dengan skema:\n"
+                "{\n"
+                '  "explanation_text": "<2-3 kalimat suportif hangat dalam bahasa Indonesia yang '
+                'menyebut kondisi nyatanya>",\n'
+                '  "meal_suggestions": [\n'
+                "    {\n"
+                '      "title": "<nama menu singkat max 70 karakter>",\n'
+                '      "match_tag": "<tag singkat 2-3 kata, mis. Hangat & Lembut>",\n'
+                '      "prep_minutes": 10,\n'
+                '      "rationale": "<1-2 kalimat spesifik menjelaskan kenapa cocok dengan kondisi '
+                'mood/stres/energi/waktu pengguna saat ini>",\n'
+                '      "ingredients": [{"name": "<nama persis dari katalog>", "grams": 150}]\n'
+                "    }\n"
+                "  ]\n"
+                "}"
             ),
             user_prompt=(
-                f"Mood: {context.mood_state}, stres: {context.stress_level}/5, "
-                f"beban kuliah: {context.academic_workload}/5. "
-                f"Pesan dasar: {context.base_validation_message}. "
-                f"Langkah disarankan: {', '.join(context.supportive_actions[:3])}."
+                f"Kondisi saat ini:\n"
+                f"- Suasana hati: {mood_id}\n"
+                f"- Tingkat stres: {context.stress_level}/5\n"
+                f"- Beban kuliah: {context.academic_workload}/5\n"
+                f"- Tingkat energi: {energy_desc}\n"
+                f"- Waktu lokal: {context.time_of_day} (slot saran: {context.suggested_meal_type})\n"
+                f"- Sisa target energi hari ini: {rem_kcal_desc}\n"
+                f"- Sudah dimakan hari ini: {eaten_desc}\n"
+                f"- Anggaran: {budget_desc}\n"
+                f"- Akses memasak: {cook_desc}\n"
+                f"- Preferensi diet: {pref_desc}\n"
+                f"- Alergi (WAJIB hindari): {allergy_desc}\n"
+                f"- Tidak disukai (WAJIB hindari): {dislike_desc}\n\n"
+                f"Katalog bahan TKPI aman yang tersedia:\n{catalog_block}\n\n"
+                f"Berikan 1 pesan validasi hangat dan tepat 3 rekomendasi menu berbeda "
+                f"(masing-masing 1-3 bahan dari katalog di atas)."
             ),
+            temperature=0.6,
+            max_output_tokens=1400,
         )
         text = str(parsed.get("explanation_text", "")).strip() or context.base_validation_message
-        return StressExplanationOutput(explanation_text=text, used_llm=True)
+        raw_meals = parsed.get("meal_suggestions") or []
+        meals: list[StressMealSuggestionItem] = []
+        if isinstance(raw_meals, list):
+            for entry in raw_meals[:4]:
+                if not isinstance(entry, dict):
+                    continue
+                title = str(entry.get("title") or "").strip()[:120]
+                rationale = str(entry.get("rationale") or "").strip()[:320]
+                if len(title) < 2 or len(rationale) < 8:
+                    continue
+                match_tag = str(entry.get("match_tag") or "Menu Nyaman").strip()[:48] or "Menu Nyaman"
+                try:
+                    prep = max(1, min(90, int(round(float(entry.get("prep_minutes", 10))))))
+                except (TypeError, ValueError):
+                    prep = 10
+                ings: list[StressMealIngredientItem] = []
+                for raw_ing in (entry.get("ingredients") or [])[:6]:
+                    if not isinstance(raw_ing, dict):
+                        continue
+                    iname = str(raw_ing.get("name") or "").strip()[:120]
+                    if not iname:
+                        continue
+                    try:
+                        grams = max(10.0, min(1000.0, float(raw_ing.get("grams", 100))))
+                    except (TypeError, ValueError):
+                        grams = 100.0
+                    ings.append(StressMealIngredientItem(name=iname, grams=round(grams, 0)))
+                meals.append(
+                    StressMealSuggestionItem(
+                        title=title,
+                        rationale=rationale,
+                        match_tag=match_tag,
+                        prep_minutes=prep,
+                        ingredients=ings,
+                    )
+                )
+        return StressExplanationOutput(
+            explanation_text=text[:800],
+            meal_suggestions=meals,
+            used_llm=True,
+        )
 
     def explain_nutrition_insight(
         self, context: NutritionInsightInput

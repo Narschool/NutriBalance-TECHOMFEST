@@ -17,6 +17,7 @@ import type {
   MealPlanResponse,
   MoodCheckinResponse,
   NourishQuestSummaryResponse,
+  PlannerSlotSyncPayload,
   ProfileResponse,
 } from "@/lib/types";
 import { CekKondisiView, type MoodValue } from "./tenang/CekKondisiView";
@@ -68,6 +69,7 @@ interface QuietRoomViewProps {
     daily_budget: number;
     items: Array<{ food_id: string; portion_grams: number }>;
   }) => Promise<MealPlanResponse>;
+  onSyncPlannerSlot?: (payload: PlannerSlotSyncPayload) => Promise<MealPlanResponse>;
   onNavigate?: (tab: DashboardTab) => void;
 }
 
@@ -93,6 +95,7 @@ export function QuietRoomView({
   onLogBreathing,
   onCompleteQuest,
   onSaveComposedPlan,
+  onSyncPlannerSlot,
   onNavigate,
 }: QuietRoomViewProps) {
   const [localSubView, setLocalSubView] = useState<TenangSubView>(subView || "hub");
@@ -237,6 +240,7 @@ export function QuietRoomView({
         onNavigate={(tab) => onNavigate && onNavigate(tab)}
         onLogBreathing={onLogBreathing}
         onSaveComfortMealPlan={onSaveComposedPlan}
+        onSyncPlannerSlot={onSyncPlannerSlot}
       />
     );
   }

@@ -430,6 +430,13 @@ export interface MoodCheckinResponse {
     gentle_meal_suggestions: Array<{
       suggestion: string;
       rationale: string;
+      match_tag?: string;
+      prep_minutes?: number;
+      estimated_kcal?: number | null;
+      estimated_cost_idr?: number | null;
+      meal_type?: PlannerMealType;
+      ingredients?: Array<{ food_id: string; name: string; grams: number }>;
+      generated_by_llm?: boolean;
     }>;
     safety_escalation: {
       urgent_support_recommended: boolean;
@@ -437,6 +444,7 @@ export interface MoodCheckinResponse {
       resources: Array<{ name: string; contact: string; country: string }>;
       non_diagnostic_notice: string;
     } | null;
+    llm_explanation_used?: boolean;
     non_clinical_disclaimer: string;
   } | null;
 }
