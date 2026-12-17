@@ -344,6 +344,24 @@ export function QuietRoomView({
         </div>
       </div>
 
+      {/* Gentle Reminder: Talk to Someone */}
+      <aside
+        aria-label="Pengingat untuk berbagi perasaan"
+        className="rounded-2xl bg-[#FBF5E9] border border-[#EADBC0] px-4 py-3.5 sm:px-6 sm:py-4"
+      >
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A5417]">
+          Pengingat Lembut
+        </p>
+        <p className="mt-0.5 font-display text-sm sm:text-[15px] font-semibold text-[#26372F]">
+          Kamu tidak harus memendam semuanya sendiri.
+        </p>
+        <p className="mt-1 text-xs sm:text-[13px] leading-[19px] text-[#53625A]">
+          Jika ada yang sedang terasa berat atau mengganjal, luangkan waktu untuk bercerita jujur
+          tentang apa yang benar-benar kamu rasakan kepada teman dekat, keluarga, orang yang kamu
+          percaya, atau tenaga profesional. Perasaanmu layak didengar.
+        </p>
+      </aside>
+
       {/* Top Row: Breathing Exercise + Mindful Eating & Stress Meal */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: 1-Min Breathing Card */}
