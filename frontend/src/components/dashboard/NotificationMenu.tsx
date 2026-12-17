@@ -7,13 +7,8 @@ import {
   BellOff,
   CheckCheck,
   ChevronRight,
-  Leaf,
   Loader2,
   Settings,
-  Sparkles,
-  UtensilsCrossed,
-  Wallet,
-  Wind,
   X,
 } from "lucide-react";
 import type { NotificationItem, NotificationPreferences } from "@/lib/types";
@@ -45,26 +40,6 @@ function formatRelativeTime(iso: string): string {
   if (diffDay === 1) return "Kemarin";
   if (diffDay < 7) return `${diffDay} hari lalu`;
   return new Date(ts).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-}
-
-function getCategoryVisual(category: string): {
-  icon: React.ComponentType<{ className?: string }>;
-  badgeClass: string;
-} {
-  switch (category) {
-    case "meal":
-      return { icon: UtensilsCrossed, badgeClass: "bg-[#E5F0E6] text-[#365B48]" };
-    case "nutrition":
-      return { icon: Sparkles, badgeClass: "bg-[#FFF3DC] text-[#7A4B00]" };
-    case "mood":
-      return { icon: Wind, badgeClass: "bg-[#E6F1F8] text-[#1F5373]" };
-    case "quest":
-      return { icon: Leaf, badgeClass: "bg-[#E5F0E6] text-[#264636]" };
-    case "budget":
-      return { icon: Wallet, badgeClass: "bg-[#FDEEE9] text-[#7A2E14]" };
-    default:
-      return { icon: Bell, badgeClass: "bg-[#E5F0E6] text-[#365B48]" };
-  }
 }
 
 const PREF_ROWS: Array<{
@@ -330,78 +305,65 @@ export function NotificationMenu({
                       </p>
                     </div>
                   ) : (
-                    items.map((item) => {
-                      const { icon: CatIcon, badgeClass } = getCategoryVisual(item.category);
-                      return (
-                        <div
-                          key={item.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => {
+                    items.map((item) => (
+                      <div
+                        key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          onSelectItem(item);
+                          onClose();
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
                             onSelectItem(item);
                             onClose();
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              onSelectItem(item);
-                              onClose();
-                            }
-                          }}
-                          className={`group relative flex gap-3 rounded-2xl border p-3.5 text-left transition-all cursor-pointer active:scale-[0.99] ${
-                            item.is_read
-                              ? "border-[#E5F0E6] bg-white hover:border-[#C2D8C9] hover:bg-[#F8FAF7]"
-                              : "border-[#8BB59A] bg-[#E5F0E6]/45 shadow-2xs hover:bg-[#E5F0E6]/70"
-                          }`}
-                        >
-                          <div
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${badgeClass}`}
+                          }
+                        }}
+                        className={`group relative rounded-2xl p-3.5 text-left transition-colors cursor-pointer active:scale-[0.99] ${
+                          item.is_read
+                            ? "bg-[#F8FAF7] hover:bg-[#EFF5F0]"
+                            : "bg-[#E5F0E6]/55 hover:bg-[#E5F0E6]/80"
+                        }`}
+                      >
+                        <div className="min-w-0 pr-6">
+                          <p
+                            className={`text-[13px] leading-snug text-[#26372F] ${
+                              item.is_read ? "font-semibold" : "font-bold"
+                            }`}
                           >
-                            <CatIcon className="h-4 w-4" />
-                          </div>
-
-                          <div className="min-w-0 flex-1 pr-5">
-                            <div className="flex items-center gap-1.5">
-                              {!item.is_read && (
-                                <span
-                                  className="h-2 w-2 shrink-0 rounded-full bg-[#365B48]"
-                                  aria-label="Belum dibaca"
-                                />
-                              )}
-                              <p className="text-[13px] font-bold leading-snug text-[#26372F]">
-                                {item.title}
-                              </p>
-                            </div>
-                            <p className="mt-1 text-xs leading-[18px] text-[#53625A]">
-                              {item.body}
-                            </p>
-                            <div className="mt-2.5 flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-medium text-[#53625A]/90">
-                                {formatRelativeTime(item.created_at)}
+                            {item.title}
+                          </p>
+                          <p className="mt-1 text-xs leading-[18px] text-[#53625A]">
+                            {item.body}
+                          </p>
+                          <div className="mt-2.5 flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-[#53625A]/90">
+                              {formatRelativeTime(item.created_at)}
+                            </span>
+                            {item.action_label && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full border border-[#D7E6DC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#365B48] shadow-2xs group-hover:border-[#365B48] group-hover:bg-[#365B48] group-hover:text-white transition-colors">
+                                <span>{item.action_label}</span>
+                                <ChevronRight className="h-3 w-3" />
                               </span>
-                              {item.action_label && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full border border-[#C2D8C9] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#365B48] shadow-2xs group-hover:border-[#365B48] group-hover:bg-[#365B48] group-hover:text-white transition-colors">
-                                  <span>{item.action_label}</span>
-                                  <ChevronRight className="h-3 w-3" />
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
-
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void onDismissItem(item.id);
-                            }}
-                            aria-label={`Hapus notifikasi ${item.title}`}
-                            className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full text-[#53625A]/75 hover:bg-white hover:text-[#690005] active:scale-90 transition cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
                         </div>
-                      );
-                    })
+
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void onDismissItem(item.id);
+                          }}
+                          aria-label={`Hapus notifikasi ${item.title}`}
+                          className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full text-[#53625A]/75 hover:bg-white hover:text-[#690005] active:scale-90 transition cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))
                   )}
                 </div>
               </>
