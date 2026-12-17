@@ -9,6 +9,8 @@ import {
   Home,
   Leaf,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
@@ -84,6 +86,7 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [notifOpen, setNotifOpen] = useState(false);
 
   const handleToggleNotifications = () => {
@@ -103,73 +106,102 @@ export function DashboardShell({
   return (
     <div className="min-h-screen w-full bg-[#F8FAF7] text-[#26372F] flex">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 bg-white border-r border-[#D7E6DC] flex-col justify-between p-6 sticky top-0 h-screen">
-        <div className="flex flex-col gap-8">
-          <Link href="/" className="flex items-center gap-2.5 px-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#365B48] text-white">
-              <Leaf className="h-5 w-5" />
+      <aside
+        aria-label="Navigasi utama"
+        aria-hidden={!sidebarOpen}
+        className={`hidden lg:block shrink-0 bg-white sticky top-0 h-screen overflow-hidden transition-[width,opacity] duration-200 ease-in-out ${
+          sidebarOpen
+            ? "w-64 border-r border-[#D7E6DC] opacity-100"
+            : "w-0 border-r-0 opacity-0 pointer-events-none"
+        }`}
+      >
+        <div className="w-64 h-full px-5 py-6 flex flex-col justify-between">
+          <div className="flex flex-col gap-8">
+            <div className="flex items-center justify-between gap-2 pl-1">
+              <Link
+                href="/"
+                tabIndex={sidebarOpen ? 0 : -1}
+                className="flex items-center gap-2.5 min-w-0"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#365B48] text-white">
+                  <Leaf className="h-5 w-5" />
+                </div>
+                <span className="font-display text-lg font-semibold text-[#26372F] whitespace-nowrap">
+                  NutriBalance
+                </span>
+              </Link>
+              <button
+                type="button"
+                tabIndex={sidebarOpen ? 0 : -1}
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Tutup sidebar navigasi"
+                title="Tutup navigasi"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D7E6DC] bg-white text-[#53625A] shadow-2xs hover:bg-[#E5F0E6] hover:border-transparent hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
             </div>
-            <span className="font-display text-lg font-semibold text-[#26372F]">NutriBalance</span>
-          </Link>
 
-          <nav className="flex flex-col gap-1">
-            {DASHBOARD_NAV.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                item.id === "progres"
-                  ? activeTab === "progres" || activeTab === "biaya"
-                  : activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => onTabChange(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer active:scale-[0.98] ${
-                    isActive
-                      ? "bg-[#365B48] border-transparent text-white shadow-xs"
-                      : "border-transparent text-[#53625A] hover:bg-[#E5F0E6]/70 hover:text-[#26372F] active:bg-[#E5F0E6]"
-                  }`}
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Bottom Contextual Sidebar Card */}
-        {activeTab === "jurnal" ? (
-          <p className="px-1 text-xs leading-[18px] text-[#53625A]">
-            Catatan makanan bersifat suportif, tanpa label penghakiman.
-          </p>
-        ) : (
-          <div className="rounded-[20px] bg-[#E5F0E6] border border-[#D7E6DC] p-4 flex flex-col gap-1">
-            {activeTab === "planner" ? (
-              <>
-                <p className="text-xs font-semibold text-[#26372F]">Data Pangan TKPI 2020</p>
-                <p className="text-xs leading-[18px] text-[#53625A]">
-                  Estimasi gizi &amp; harga bahan lokal Indonesia.
-                </p>
-              </>
-            ) : activeTab === "profil" || activeTab === "scan" ? (
-              <>
-                <p className="text-xs font-semibold text-[#26372F]">Pusat Gizi Harian</p>
-                <p className="text-xs leading-[18px] text-[#53625A]">
-                  Makanan yang direncanakan tidak dihitung sampai kamu mengonfirmasi konsumsinya.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-xs font-semibold text-[#26372F]">Taman Keseimbangan</p>
-                <p className="text-xs leading-[18px] text-[#53625A]">
-                  {sproutCount} kebiasaan positif minggu ini membuat tunasmu segar.
-                </p>
-              </>
-            )}
+            <nav className="flex flex-col gap-1">
+              {DASHBOARD_NAV.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  item.id === "progres"
+                    ? activeTab === "progres" || activeTab === "biaya"
+                    : activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    tabIndex={sidebarOpen ? 0 : -1}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => onTabChange(item.id)}
+                    className={`flex w-full items-center gap-2.5 rounded-2xl border-[1.5px] px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer active:scale-[0.98] whitespace-nowrap ${
+                      isActive
+                        ? "bg-[#365B48] border-transparent text-white shadow-xs"
+                        : "border-transparent text-[#53625A] hover:bg-[#E5F0E6]/70 hover:text-[#26372F] active:bg-[#E5F0E6]"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-        )}
+
+          {/* Bottom Contextual Sidebar Card */}
+          {activeTab === "jurnal" ? (
+            <p className="px-1 text-xs leading-[18px] text-[#53625A]">
+              Catatan makanan bersifat suportif, tanpa label penghakiman.
+            </p>
+          ) : (
+            <div className="rounded-[20px] bg-[#E5F0E6] border border-[#D7E6DC] p-4 flex flex-col gap-1">
+              {activeTab === "planner" ? (
+                <>
+                  <p className="text-xs font-semibold text-[#26372F]">Data Pangan TKPI 2020</p>
+                  <p className="text-xs leading-[18px] text-[#53625A]">
+                    Estimasi gizi &amp; harga bahan lokal Indonesia.
+                  </p>
+                </>
+              ) : activeTab === "profil" || activeTab === "scan" ? (
+                <>
+                  <p className="text-xs font-semibold text-[#26372F]">Pusat Gizi Harian</p>
+                  <p className="text-xs leading-[18px] text-[#53625A]">
+                    Makanan yang direncanakan tidak dihitung sampai kamu mengonfirmasi konsumsinya.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold text-[#26372F]">Taman Keseimbangan</p>
+                  <p className="text-xs leading-[18px] text-[#53625A]">
+                    {sproutCount} kebiasaan positif minggu ini membuat tunasmu segar.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </aside>
 
       {/* Main Area */}
@@ -232,17 +264,30 @@ export function DashboardShell({
 
         {/* Desktop Top Bar */}
         <header className="hidden lg:flex relative z-30 items-center justify-between bg-white border-b border-[#D7E6DC] px-8 py-4">
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-1.5 text-xs text-[#53625A]">
-              <span className="text-[#26372F]">Beranda</span>
-              <span>/</span>
-              <span>
-                {activeTab === "beranda" ? "Ringkasan Harian" : currentNav.label}
-              </span>
+          <div className="flex items-center gap-3.5">
+            {!sidebarOpen && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Buka sidebar navigasi"
+                title="Buka navigasi"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D7E6DC] bg-white text-[#26372F] shadow-2xs hover:bg-[#E5F0E6] hover:border-transparent hover:text-[#365B48] active:scale-95 transition-all cursor-pointer"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+            )}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#53625A]">
+                <span className="text-[#26372F]">Beranda</span>
+                <span>/</span>
+                <span>
+                  {activeTab === "beranda" ? "Ringkasan Harian" : currentNav.label}
+                </span>
+              </div>
+              <h1 className="font-display text-[22px] font-bold leading-[30px] text-[#26372F]">
+                Selamat pagi, {firstName}!
+              </h1>
             </div>
-            <h1 className="font-display text-[22px] font-bold leading-[30px] text-[#26372F]">
-              Selamat pagi, {firstName}!
-            </h1>
           </div>
 
           <div className="flex items-center gap-2.5">
