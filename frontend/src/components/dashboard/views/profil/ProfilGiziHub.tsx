@@ -32,8 +32,6 @@ export type ProfilSubView =
   | "riwayat"
   | "target-akg";
 
-type ConditionPreview = "normal" | "kosong" | "sarapan" | "akg_incomplete";
-
 interface ProfilGiziHubProps {
   selectedDate: string;
   onDateChange: (newDate: string) => void;
@@ -111,7 +109,6 @@ export function ProfilGiziHub({
   onUpdateMealItem,
   onRefreshData,
 }: ProfilGiziHubProps) {
-  const [condition, setCondition] = useState<ConditionPreview>("normal");
   const [editingMeal, setEditingMeal] = useState<MealResponse | null>(null);
   const [editGrams, setEditGrams] = useState<Record<string, number>>({});
   const [busyAction, setBusyAction] = useState(false);
@@ -128,17 +125,7 @@ export function ProfilGiziHub({
   }
 
   const profileIncomplete =
-    condition === "akg_incomplete" ||
-    profile.age_years === null ||
-    profile.biological_sex === null;
-
-  // Derived view state supporting preview toggles while preserving Normal as live backend data
-  const visibleMeals =
-    condition === "kosong"
-      ? []
-      : condition === "sarapan"
-        ? meals.filter((m) => m.meal_type === "breakfast")
-        : meals;
+    profile.age_years === null || profile.biological_sex === null;
 
   const getIntakeAndTarget = (code: string, fallbackTarget: number) => {
     const found = daily.nutrients.find((n) => n.nutrient_code === code);
@@ -146,18 +133,6 @@ export function ProfilGiziHub({
       ? null
       : (akg.targets_json[code] ?? found?.target_amount ?? fallbackTarget);
 
-    if (condition === "kosong") {
-      return { intake: 0, target, pct: 0, remaining: target ?? 0 };
-    }
-    if (condition === "sarapan") {
-      const bfSum = visibleMeals.reduce(
-        (acc, m) => acc + (Number(m.nutrition.nutrients[code] ?? 0) || 0),
-        0
-      );
-      const pct = target && target > 0 ? Math.min(100, Math.round((bfSum / target) * 100)) : 0;
-      const rem = target ? Math.max(0, target - bfSum) : 0;
-      return { intake: bfSum, target, pct, remaining: rem };
-    }
     const rawIntake =
       found?.intake_amount !== undefined && found?.intake_amount !== null
         ? found.intake_amount
@@ -302,35 +277,6 @@ export function ProfilGiziHub({
               <span className="hidden sm:inline">Atur Target AKG</span>
             </button>
           </div>
-
-          {/* Condition Preview Bar */}
-          <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs text-[#53625A] mr-1">Kondisi:</span>
-            {(
-              [
-                { id: "normal", label: "Normal" },
-                { id: "kosong", label: "Kosong" },
-                { id: "sarapan", label: "Hanya Sarapan" },
-                { id: "akg_incomplete", label: "AKG Belum Lengkap" },
-              ] as const
-            ).map((opt) => {
-              const active = condition === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setCondition(opt.id)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                    active
-                      ? "bg-[#365B48] text-white"
-                      : "bg-[#F8FAF7] border border-[#D7E6DC] text-[#26372F] hover:bg-[#E5F0E6]/60"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
 
@@ -382,7 +328,7 @@ export function ProfilGiziHub({
               </span>
             </div>
             <p className="text-xs text-[#53625A]">
-              Estimasi asupan dari {condition === "kosong" ? 0 : visibleMeals.length} catatan makan yang sudah kamu catat hari ini.
+              Estimasi asupan dari {meals.length} catatan makan yang sudah kamu catat hari ini.
             </p>
           </div>
 
@@ -550,7 +496,7 @@ export function ProfilGiziHub({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {MEAL_GROUPS.map((group) => {
-            const groupMeals = visibleMeals.filter((m) => m.meal_type === group.type);
+            const groupMeals = meals.filter((m) => m.meal_type === group.type);
             const totalKcal = Math.round(
               groupMeals.reduce(
                 (acc, m) => acc + Number(m.nutrition.nutrients.energy_kcal ?? 0),
